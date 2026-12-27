@@ -1,6 +1,10 @@
 import type { IndividualTrainingPlan, NewsItem, Tactics } from '../../types/game';
 import { advanceCupForWeek, generateSeasonCups } from '../../engine/cupEngine';
-import { getDefaultTrackForPlayer, processWeeklyDevelopmentAndLoans } from '../../engine/developmentEngine';
+import {
+  getDefaultTrackForPlayer,
+  processWeeklyDevelopmentAndLoans,
+  processWeeklyPositionTraining,
+} from '../../engine/developmentEngine';
 import { autoPickTactics, getPositionFit } from '../../engine/formations';
 import {
   applyLiveShout,
@@ -653,6 +657,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       trainingFocus,
       individualTraining,
       skillTrainingPlans,
+      positionTrainingPlans,
       managerSupport,
     } = get();
     const famGain = trainingFocus === 'match_tactics' ? 5 : 2;
@@ -712,6 +717,15 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       assistStars
     );
     newNews.push(...devRes.news);
+
+    const posTrainRes = processWeeklyPositionTraining(
+      currentWeek,
+      userClubId,
+      nextPlayers,
+      positionTrainingPlans,
+      facilities.trainingLevel
+    );
+    newNews.push(...posTrainRes.news);
 
     // 3c. Simulate all other 10 world leagues in parallel for this week!
     const { worldFixturesByLeague, leagues: allLeagues, managerReputation, pressConferenceBonus } = get();
@@ -778,6 +792,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       setPieceFamiliarity: nextSpFam,
       individualTraining: remainingInd,
       skillTrainingPlans: devRes.updatedPlans,
+      positionTrainingPlans: posTrainRes.remainingPlans,
       managerSupport: nextSupport,
       managerReputation: nextRep,
       scoutsUsedThisWeek: 0,

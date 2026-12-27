@@ -97,15 +97,14 @@ const PLAYER_PX: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl', number> = {
 
 export function PlayerAvatar({ player, size = 'sm', className = '' }: PlayerAvatarProps) {
   const safePhoto = sanitizeImageUrl(player?.photoUrl);
-  const safeCard = sanitizeImageUrl(player?.cardUrl);
 
-  const [stage, setStage] = useState<'photo' | 'card' | 'fallback'>(() =>
-    safePhoto ? 'photo' : safeCard ? 'card' : 'fallback'
+  const [stage, setStage] = useState<'photo' | 'fallback'>(() =>
+    safePhoto ? 'photo' : 'fallback'
   );
 
   useEffect(() => {
-    setStage(safePhoto ? 'photo' : safeCard ? 'card' : 'fallback');
-  }, [safePhoto, safeCard]);
+    setStage(safePhoto ? 'photo' : 'fallback');
+  }, [safePhoto]);
 
   const sizeMap = {
     xs: 'w-6 h-6 text-[9px]',
@@ -142,28 +141,8 @@ export function PlayerAvatar({ player, size = 'sm', className = '' }: PlayerAvat
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setStage(safeCard ? 'card' : 'fallback')}
-          className="w-full h-full object-cover object-top"
-        />
-      </div>
-    );
-  }
-
-  if (stage === 'card' && safeCard) {
-    return (
-      <div
-        className={`${sizeMap} shrink-0 rounded-full bg-slate-900 border border-slate-700 overflow-hidden ${className}`}
-      >
-        <img
-          src={safeCard}
-          alt={name}
-          width={px}
-          height={px}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
           onError={() => setStage('fallback')}
-          className="w-full h-full object-cover object-top scale-125"
+          className="w-full h-full object-cover object-top"
         />
       </div>
     );

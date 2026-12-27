@@ -15,6 +15,7 @@ export type ClubSlice = Pick<
   | 'setTrainingFocus'
   | 'assignIndividualTraitTraining'
   | 'assignSkillTraining'
+  | 'assignPositionTraining'
   | 'loanOutPlayer'
   | 'recallLoanedPlayer'
   | 'loanInPlayer'
@@ -102,6 +103,34 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
           xp: existing && existing.trackId === trackId ? existing.xp : 0,
           levelsGained: existing?.levelsGained ?? 0,
           lastLeveledAttr: existing?.lastLeveledAttr,
+        },
+      ],
+    });
+    void get().saveGame();
+  },
+
+  assignPositionTraining: (playerId, targetPosition) => {
+    const { positionTrainingPlans, playersById, facilities } = get();
+    const filtered = positionTrainingPlans.filter((p) => p.playerId !== playerId);
+    if (!targetPosition) {
+      set({ positionTrainingPlans: filtered });
+      void get().saveGame();
+      return;
+    }
+    const p = playersById[playerId];
+    if (!p || p.positionGroup === 'GK') return;
+    const normalized = targetPosition.toUpperCase();
+    const known = [p.position, ...(p.secondaryPositions ?? [])].map((x) => x.toUpperCase());
+    if (known.includes(normalized)) return;
+    const weeksRequired = facilities.trainingLevel >= 4 ? 4 : 5;
+    set({
+      positionTrainingPlans: [
+        ...filtered,
+        {
+          playerId,
+          targetPosition: normalized,
+          weeksCompleted: 0,
+          weeksRequired,
         },
       ],
     });

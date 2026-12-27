@@ -3,8 +3,21 @@ import type {
   NewsItem,
   Player,
   PlayerSkillPlan,
+  PositionTrainingPlan,
   SkillTrackId,
 } from '../types/game';
+
+export const TRAINABLE_POSITIONS: { pos: string; label: string; group: string }[] = [
+  { pos: 'CB', label: 'Trung vệ (CB)', group: 'Hàng thủ' },
+  { pos: 'LB', label: 'Hậu vệ trái (LB)', group: 'Hàng thủ' },
+  { pos: 'RB', label: 'Hậu vệ phải (RB)', group: 'Hàng thủ' },
+  { pos: 'CDM', label: 'Tiền vệ phòng ngự (CDM)', group: 'Tuyến giữa' },
+  { pos: 'CM', label: 'Tiền vệ trung tâm (CM)', group: 'Tuyến giữa' },
+  { pos: 'CAM', label: 'Tiền vệ công (CAM)', group: 'Tuyến giữa' },
+  { pos: 'LW', label: 'Tiền đạo cánh trái (LW)', group: 'Hàng công' },
+  { pos: 'RW', label: 'Tiền đạo cánh phải (RW)', group: 'Hàng công' },
+  { pos: 'ST', label: 'Trung phong cắm (ST)', group: 'Hàng công' },
+];
 
 export interface SkillTrackDef {
   id: SkillTrackId;
@@ -333,4 +346,49 @@ export function processWeeklyDevelopmentAndLoans(
   }
 
   return { updatedPlans, news };
+}
+
+/**
+ * Advances weekly Position Training plans so players can permanently learn
+ * additional positions (`player.secondaryPositions`) and play multiple roles naturally.
+ */
+export function processWeeklyPositionTraining(
+  week: number,
+  userClubId: string,
+  playersById: Record<string, Player>,
+  plans: PositionTrainingPlan[],
+  trainingLevel: number
+): { remainingPlans: PositionTrainingPlan[]; news: NewsItem[] } {
+  const remainingPlans: PositionTrainingPlan[] = [];
+  const news: NewsItem[] = [];
+
+  for (const plan of plans) {
+    const p = playersById[plan.playerId];
+    if (!p || p.clubId !== userClubId || p.positionGroup === 'GK') continue;
+
+    const target = plan.targetPosition.toUpperCase();
+    const existingSecondary = Array.isArray(p.secondaryPositions) ? p.secondaryPositions : [];
+    if (p.position.toUpperCase() === target || existingSecondary.map((s) => s.toUpperCase()).includes(target)) {
+      continue;
+    }
+
+    const attBonus = (p.hiddenAttributes?.trainingAttitude ?? 12) >= 16 || trainingLevel >= 4 ? 1 : 0;
+    const step = p.age <= 22 && attBonus > 0 && plan.weeksCompleted % 2 === 1 ? 2 : 1;
+    const nextWeeks = plan.weeksCompleted + step;
+
+    if (nextWeeks >= plan.weeksRequired) {
+      p.secondaryPositions = Array.from(new Set([...existingSecondary, target]));
+      news.push({
+        id: `news_pos_${week}_${p.id}_${target}`,
+        week,
+        title: `Đa năng hóa đội hình: ${p.name} thông thạo vị trí ${target}!`,
+        body: `Sau giáo án tập vị trí mới, ${p.name} (sở trường ${p.position}) nay có thể thi đấu tự nhiên ở vị trí ${target} mà không bị giảm hiệu suất chiến thuật.`,
+        category: 'tactics',
+      });
+    } else {
+      remainingPlans.push({ ...plan, weeksCompleted: nextWeeks });
+    }
+  }
+
+  return { remainingPlans, news };
 }

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Dumbbell, Flame, GraduationCap, Sparkles, TrendingUp } from 'lucide-react';
+import { Compass, Dumbbell, Flame, GraduationCap, Sparkles, TrendingUp } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import {
   getDefaultTrackForPlayer,
   LEARNABLE_TRAITS,
   SKILL_TRACKS,
+  TRAINABLE_POSITIONS,
 } from '../engine/developmentEngine';
 import type { SkillTrackId, TrainingFocus } from '../types/game';
 
@@ -17,9 +18,11 @@ export function TrainingView() {
     trainingFocus,
     individualTraining,
     skillTrainingPlans,
+    positionTrainingPlans,
     setTrainingFocus,
     assignIndividualTraitTraining,
     assignSkillTraining,
+    assignPositionTraining,
   } = useGameStore();
 
   const [selectedTraitPlayerId, setSelectedTraitPlayerId] = useState('');
@@ -27,6 +30,9 @@ export function TrainingView() {
 
   const [selectedSkillPlayerId, setSelectedSkillPlayerId] = useState('');
   const [selectedSkillTrack, setSelectedSkillTrack] = useState<SkillTrackId>('finishing_attack');
+
+  const [selectedPosPlayerId, setSelectedPosPlayerId] = useState('');
+  const [selectedTargetPos, setSelectedTargetPos] = useState('CM');
 
   const squad = useMemo(() => {
     if (!userClubId) return [];
@@ -226,6 +232,142 @@ export function TrainingView() {
                       {plan.lastLeveledAttr ? ` (Mới nhất: +1 ${plan.lastLeveledAttr})` : ''}
                     </div>
                   )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* NEW: Position Training (Multi-Position Versatility) */}
+      <div className="bg-slate-900 border border-sky-500/35 rounded-xl p-4 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold flex items-center gap-2 text-sky-400">
+              <Compass className="w-5 h-5" />
+              Huấn luyện Vị trí Mới (Đa năng hóa cầu thủ — Position Training)
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Rèn cho cầu thủ có thể đá thêm vị trí mới (VD: CM học thêm CDM/CAM, LW học thêm RW/ST, CB học thêm LB/RB). Khi hoàn thành, vị trí mới sẽ được thêm vĩnh viễn vào hồ sơ cầu thủ và không bị phạt OVR khi xếp đá trái sở trường!
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-semibold">
+            Đang tập vị trí: {positionTrainingPlans.length} cầu thủ
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <select
+            value={selectedPosPlayerId}
+            onChange={(e) => setSelectedPosPlayerId(e.target.value)}
+            className="flex-1 min-w-[230px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
+          >
+            <option value="">-- Chọn cầu thủ cần học vị trí mới (trừ GK) --</option>
+            {squad
+              .filter((p) => p.positionGroup !== 'GK')
+              .map((p) => {
+                const sec = p.secondaryPositions?.length ? ` + ${p.secondaryPositions.join(', ')}` : '';
+                return (
+                  <option key={p.id} value={p.id}>
+                    [{p.position}{sec}] {p.name} ({p.age}t • CA {p.ca})
+                  </option>
+                );
+              })}
+          </select>
+
+          <select
+            value={selectedTargetPos}
+            onChange={(e) => setSelectedTargetPos(e.target.value)}
+            className="min-w-[210px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
+          >
+            {TRAINABLE_POSITIONS.map((tp) => {
+              const selP = selectedPosPlayerId ? playersById[selectedPosPlayerId] : null;
+              const alreadyKnown = selP
+                ? [selP.position, ...(selP.secondaryPositions ?? [])]
+                    .map((x) => x.toUpperCase())
+                    .includes(tp.pos)
+                : false;
+              return (
+                <option key={tp.pos} value={tp.pos} disabled={alreadyKnown}>
+                  {tp.label} {alreadyKnown ? '(Đã thông thạo)' : ''}
+                </option>
+              );
+            })}
+          </select>
+
+          <button
+            disabled={
+              !selectedPosPlayerId ||
+              (() => {
+                const selP = playersById[selectedPosPlayerId];
+                if (!selP) return true;
+                return [selP.position, ...(selP.secondaryPositions ?? [])]
+                  .map((x) => x.toUpperCase())
+                  .includes(selectedTargetPos.toUpperCase());
+              })()
+            }
+            onClick={() => {
+              assignPositionTraining(selectedPosPlayerId, selectedTargetPos);
+              setSelectedPosPlayerId('');
+            }}
+            className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold disabled:opacity-40 cursor-pointer"
+          >
+            Bắt đầu tập vị trí mới
+          </button>
+        </div>
+
+        {positionTrainingPlans.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-1 text-xs">
+            {positionTrainingPlans.map((plan) => {
+              const p = playersById[plan.playerId];
+              if (!p) return null;
+              const pct = Math.min(100, Math.round((plan.weeksCompleted / plan.weeksRequired) * 100));
+              return (
+                <div
+                  key={plan.playerId}
+                  className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-100 flex items-center gap-1.5">
+                        <span>{p.name}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                          {p.position}
+                        </span>
+                        <span className="text-slate-500">→</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">
+                          +{plan.targetPosition}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Vị trí hiện có:{' '}
+                        <span className="text-slate-200 font-medium">
+                          {[p.position, ...(p.secondaryPositions ?? [])].join(', ')}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => assignPositionTraining(plan.playerId, null)}
+                      className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[10px] text-slate-400 mb-1">
+                      <span>Tiến độ làm quen vị trí {plan.targetPosition}</span>
+                      <span className="font-bold text-sky-400">
+                        {plan.weeksCompleted}/{plan.weeksRequired} tuần
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
               );
             })}

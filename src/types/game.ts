@@ -346,6 +346,13 @@ export interface IndividualTrainingPlan {
   weeksRequired: number;
 }
 
+export interface PositionTrainingPlan {
+  playerId: string;
+  targetPosition: string;
+  weeksCompleted: number;
+  weeksRequired: number;
+}
+
 export interface CupMatch {
   id: string;
   cupId: 'ucl' | 'uel' | 'domestic_cup';

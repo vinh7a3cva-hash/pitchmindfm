@@ -36,12 +36,13 @@ import { getTransferWindowState } from './engine/transferEngine';
 import { ClubSelect } from './components/ClubSelect';
 import { MainLobby, type CareerPresetMode } from './components/MainLobby';
 import { OverviewHub } from './components/OverviewHub';
+import { PreMatchLobbyView } from './components/PreMatchLobbyView';
+import { TacticsBoard } from './components/TacticsBoard';
 import { ClubBadge } from './components/MediaBadges';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { MusicPlayerDrawer } from './components/MusicPlayerDrawer';
 
-// Code-split heavy views via React.lazy for fast initial load!
-const TacticsBoard = lazy(() => import('./components/TacticsBoard').then((m) => ({ default: m.TacticsBoard })));
+// Code-split secondary views via React.lazy for fast initial load!
 const SetPiecesView = lazy(() => import('./components/SetPiecesView').then((m) => ({ default: m.SetPiecesView })));
 const TrainingView = lazy(() => import('./components/TrainingView').then((m) => ({ default: m.TrainingView })));
 const DressingRoomView = lazy(() => import('./components/DressingRoomView').then((m) => ({ default: m.DressingRoomView })));
@@ -64,6 +65,7 @@ function TabFallback() {
 
 const TAB_TITLES: Record<ActiveTab, string> = {
   overview: 'Bàn làm việc HLV & Hộp thư',
+  prematch: 'Sảnh Trước Trận, Họp báo & Soi Đối thủ',
   tactics: 'Sa bàn Chiến thuật 4 Lớp (IP / OOP)',
   setpieces: 'Thiết lập Tình huống Cố định',
   training: 'Tập luyện & Phát triển Kỹ năng',
@@ -553,7 +555,14 @@ export function App() {
               </button>
             ) : (
               <button
-                onClick={playCurrentWeek}
+                onClick={() => {
+                  playUiClick();
+                  if (activeTab === 'prematch') {
+                    playCurrentWeek();
+                  } else {
+                    setActiveTab('prematch');
+                  }
+                }}
                 className={`px-3 sm:px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg transition ${
                   nextMatchInfo?.kind === 'ucl'
                     ? 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-indigo-950/60'
@@ -565,9 +574,13 @@ export function App() {
                 }`}
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                <span className="sm:hidden">{nextMatchInfo ? nextMatchInfo.label : `Vòng ${currentWeek}`}</span>
+                <span className="sm:hidden">
+                  {activeTab === 'prematch' ? 'Vào Trận 2D' : nextMatchInfo ? nextMatchInfo.label : `Vòng ${currentWeek}`}
+                </span>
                 <span className="hidden sm:inline">
-                  {nextMatchInfo
+                  {activeTab === 'prematch'
+                    ? 'Bắt đầu Trận đấu 2D ngay'
+                    : nextMatchInfo
                     ? `${nextMatchInfo.label} (${nextMatchInfo.isHome ? 'Nhà' : 'Khách'} vs ${nextMatchInfo.oppName})`
                     : `Đá Vòng ${currentWeek}`}
                 </span>
@@ -579,8 +592,9 @@ export function App() {
         {/* Active View Area (Extra bottom padding on mobile so Fixed Bottom Nav never overlaps content!) */}
         <main className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 pb-24 lg:pb-6">
           {activeTab === 'overview' && <OverviewHub />}
+          {activeTab === 'prematch' && <PreMatchLobbyView />}
+          {activeTab === 'tactics' && <TacticsBoard />}
           <Suspense fallback={<TabFallback />}>
-            {activeTab === 'tactics' && <TacticsBoard />}
             {activeTab === 'setpieces' && <SetPiecesView />}
             {activeTab === 'training' && <TrainingView />}
             {activeTab === 'dressingroom' && <DressingRoomView />}

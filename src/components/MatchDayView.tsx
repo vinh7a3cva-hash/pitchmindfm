@@ -143,6 +143,8 @@ export function MatchDayView() {
     isShotVector: boolean;
     trail: { x: number; y: number }[];
     playerPos: Record<string, { x: number; y: number }>;
+    smoothShiftX: number;
+    smoothShiftY: number;
     goalFlashUntil: number;
     goalScorerText: string;
     goalSubText: string;
@@ -162,6 +164,8 @@ export function MatchDayView() {
     isShotVector: false,
     trail: [],
     playerPos: {},
+    smoothShiftX: 0,
+    smoothShiftY: 0,
     goalFlashUntil: 0,
     goalScorerText: '',
     goalSubText: '',
@@ -182,6 +186,17 @@ export function MatchDayView() {
   useEffect(() => subscribeSoundEnabled(setSoundOn), []);
   const [showNames, setShowNames] = useState(true);
   const [showPassLines, setShowPassLines] = useState(true);
+
+  const liveSessionRef = useRef(liveSession);
+  liveSessionRef.current = liveSession;
+  const playersByIdRef = useRef(playersById);
+  playersByIdRef.current = playersById;
+  const showZonesRef = useRef(showZones);
+  showZonesRef.current = showZones;
+  const showNamesRef = useRef(showNames);
+  showNamesRef.current = showNames;
+  const showPassLinesRef = useRef(showPassLines);
+  showPassLinesRef.current = showPassLines;
   const [commentaryFilter, setCommentaryFilter] = useState<CommentaryFilter>('all');
   const [mobileMatchTab, setMobileMatchTab] = useState<'commentary' | 'tactics' | 'stats'>('commentary');
   const [preTalkDone, setPreTalkDone] = useState(false);
@@ -211,6 +226,8 @@ export function MatchDayView() {
       isShotVector: false,
       trail: [],
       playerPos: {},
+      smoothShiftX: 0,
+      smoothShiftY: 0,
       goalFlashUntil: 0,
       goalScorerText: '',
       goalSubText: '',
@@ -277,17 +294,19 @@ export function MatchDayView() {
         curSpd === 0.5 ? 2667 : curSpd === 1 ? 1333 : curSpd === 2 ? 667 : 333;
       const segs = Math.max(1, animStateRef.current.waypointsPx.length - 1);
       const baseDur =
-        segs >= 3
-          ? tickBudgetMs * 0.96
-          : segs === 2
+        latest.type === 'goal'
+          ? Math.min(540, tickBudgetMs * 0.45)
+          : segs >= 3
           ? tickBudgetMs * 0.88
+          : segs === 2
+          ? tickBudgetMs * 0.82
           : animStateRef.current.isShotVector
-          ? tickBudgetMs * 0.72
-          : tickBudgetMs * 0.82;
-      animStateRef.current.ballTravelDur = Math.max(240, Math.round(baseDur));
+          ? tickBudgetMs * 0.62
+          : tickBudgetMs * 0.76;
+      animStateRef.current.ballTravelDur = Math.max(220, Math.round(baseDur));
 
       if (latest.type === 'goal') {
-        animStateRef.current.goalFlashUntil = performance.now() + 3100;
+        animStateRef.current.goalFlashUntil = performance.now() + 2100;
         const p = latest.playerId ? playersById[latest.playerId] : undefined;
         const a = latest.assistPlayerId ? playersById[latest.assistPlayerId] : undefined;
         animStateRef.current.goalScorerText = `VÀOOOOO! ${p?.name ?? ''}`;
@@ -310,30 +329,39 @@ export function MatchDayView() {
     }
   }, [liveSession, playersById, soundOn]);
 
+  const isLiveRunning = Boolean(liveSession && !liveSession.finished);
+
   useEffect(() => {
-    if (!liveSession || !playing || liveSession.finished) return;
+    if (!isLiveRunning || !playing) return;
     // 1x = 1333ms/match-minute -> 90 minutes = exact 120 seconds (2 minutes real time)
     const ms = speed === 0.5 ? 2667 : speed === 1 ? 1333 : speed === 2 ? 667 : 333;
     const timer = window.setInterval(() => {
-      // Briefly hold the clock during a goal celebration at 0.5x / 1x so the user sees the finish cleanly
-      if (speed <= 1 && performance.now() < animStateRef.current.goalFlashUntil - 1350) {
-        return;
-      }
       tickLiveMatch();
     }, ms);
     return () => window.clearInterval(timer);
-  }, [liveSession, playing, speed, tickLiveMatch]);
+  }, [isLiveRunning, playing, speed, tickLiveMatch]);
 
-  // Smooth 60fps FM 2D Broadcast Canvas Renderer
+  const activeFixtureId = liveSession?.fixtureId ?? null;
+
+  // Smooth 60fps FM 2D Broadcast Canvas Renderer (persistent loop — never tears down on match ticks)
   useEffect(() => {
-    if (!liveSession) return;
+    if (!activeFixtureId) return;
     let rafId = 0;
 
     const renderFrame = (now: number) => {
+      const session = liveSessionRef.current;
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      if (!canvas || !session) {
+        rafId = window.requestAnimationFrame(renderFrame);
+        return;
+      }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+
+      const pMap = playersByIdRef.current;
+      const zonesOn = showZonesRef.current;
+      const namesOn = showNamesRef.current;
+      const passLinesOn = showPassLinesRef.current;
 
       const w = canvas.width;
       const h = canvas.height;
@@ -341,7 +369,7 @@ export function MatchDayView() {
       const padY = 30;
       const fw = w - padX * 2;
       const fh = h - padY * 2;
-      const tSec = now * 0.0018;
+      const tSec = now * 0.0012;
       const st = animStateRef.current;
 
       // 1. Stadium apron background
@@ -356,7 +384,7 @@ export function MatchDayView() {
       ctx.font = '700 8px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        `PITCHMIND FM BROADCAST  •  ${liveSession.home.club.stadiumName.toUpperCase()}  •  2026/27`,
+        `PITCHMIND FM BROADCAST  •  ${session.home.club.stadiumName.toUpperCase()}  •  2026/27`,
         w / 2,
         16
       );
@@ -376,7 +404,7 @@ export function MatchDayView() {
       }
 
       // Optional 18-zone tactical grid overlay
-      if (showZones) {
+      if (zonesOn) {
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 1;
@@ -498,12 +526,12 @@ export function MatchDayView() {
       drawGoal(padX + fw, true);
 
       // 5. Continuous Multi-Touch Spatial Ball Physics (supports multi-pass chains + parabolic lofted ballZ!)
-      const lastEv = liveSession.events[liveSession.events.length - 1];
+      const lastEv = session.events[session.events.length - 1];
       const elapsed = now - st.ballTravelStart;
-      const totalProg = Math.max(0, Math.min(1, elapsed / Math.max(240, st.ballTravelDur)));
+      const totalProg = Math.max(0, Math.min(1, elapsed / Math.max(220, st.ballTravelDur)));
 
-      let liveTargetX = w / 2 + Math.sin(tSec * 0.55) * 85;
-      let liveTargetY = h / 2 + Math.cos(tSec * 0.65) * 52;
+      let liveTargetX = w / 2 + Math.sin(tSec * 0.35) * 32;
+      let liveTargetY = h / 2 + Math.cos(tSec * 0.42) * 20;
       let targetZ = 0;
       let activeSegmentShot = st.isShotVector;
       let segPlayerId = lastEv?.playerId;
@@ -547,20 +575,25 @@ export function MatchDayView() {
       }
 
       // Smooth deliberate ball inertia (rolls across grass instead of snapping!)
-      const ballLerp = activeSegmentShot ? 0.22 : 0.14;
+      const ballLerp = activeSegmentShot ? 0.28 : 0.16;
       st.bx += (liveTargetX - st.bx) * ballLerp;
       st.by += (liveTargetY - st.by) * ballLerp;
       st.bz += (targetZ - st.bz) * 0.22;
       st.trail.push({ x: st.bx, y: st.by - st.bz * 0.45 });
-      if (st.trail.length > (activeSegmentShot ? 22 : 16)) st.trail.shift();
+      if (st.trail.length > (activeSegmentShot ? 18 : 12)) st.trail.shift();
 
-      const homeHasPossession = lastEv ? lastEv.teamId === liveSession.home.club.id : st.bx >= w / 2;
-      const shiftX = (st.bx - w / 2) * 0.22;
-      const shiftY = (st.by - h / 2) * 0.12;
+      const homeHasPossession = lastEv ? lastEv.teamId === session.home.club.id : st.bx >= w / 2;
+      // Low-pass filtered team block shift so 11 players slide together calmly instead of darting wildly
+      const targetShiftX = Math.max(-52, Math.min(52, (st.bx - w / 2) * 0.14));
+      const targetShiftY = Math.max(-24, Math.min(24, (st.by - h / 2) * 0.08));
+      st.smoothShiftX += (targetShiftX - st.smoothShiftX) * 0.045;
+      st.smoothShiftY += (targetShiftY - st.smoothShiftY) * 0.045;
+      const shiftX = st.smoothShiftX;
+      const shiftY = st.smoothShiftY;
 
       // 6. Animated Multi-Touch Passing / Shot Vector Chain + Target Reception Ring on Grass
-      const lineFadeMs = Math.max(1900, st.ballTravelDur + 750);
-      if (showPassLines && lastEv && st.waypointsPx.length >= 2 && elapsed < lineFadeMs) {
+      const lineFadeMs = Math.max(1500, st.ballTravelDur + 500);
+      if (passLinesOn && lastEv && st.waypointsPx.length >= 2 && elapsed < lineFadeMs) {
         const lineAlpha = Math.max(0, 1 - elapsed / lineFadeMs);
         ctx.save();
         for (let i = 0; i < st.waypointsPx.length - 1; i++) {
@@ -619,7 +652,7 @@ export function MatchDayView() {
       const passerPlayerId = segFromPlayerId ?? lastEv?.fromPlayerId;
 
       const drawTeam = (
-        side: typeof liveSession.home,
+        side: typeof session.home,
         isHome: boolean,
         kitMain: string,
         kitLight: string,
@@ -630,7 +663,7 @@ export function MatchDayView() {
         const yellowSet = new Set(side.yellowCards);
         const inPossession = isHome ? homeHasPossession : !homeHasPossession;
 
-        // Find closest defender to ball when out of possession so someone visibly presses!
+        // Find closest defender to ball when out of possession so only 1 player visibly presses
         let closestDefId: string | null = null;
         if (!inPossession) {
           let bestDist = Infinity;
@@ -648,7 +681,7 @@ export function MatchDayView() {
 
         side.tactics.startingXI.forEach((slot, idx) => {
           if (redSet.has(slot.playerId)) return;
-          const playerObj = playersById[slot.playerId];
+          const playerObj = pMap[slot.playerId];
           const coord = inPossession ? computeIpZone(slot) : slot.oopZone;
           const normX = 0.06 + coord.tier * 0.165;
           const normY = 0.12 + coord.lane * 0.19;
@@ -659,26 +692,36 @@ export function MatchDayView() {
           let ty = baseY;
 
           if (slot.positionGroup === 'GK') {
-            // GK tracks ball angle smoothly inside the box
+            // GK tracks ball angle smoothly inside the 6-yard area
             tx = isHome ? padX + 24 : padX + fw - 24;
-            ty = h / 2 + Math.max(-36, Math.min(36, (st.by - h / 2) * 0.25));
+            ty = h / 2 + Math.max(-32, Math.min(32, (st.by - h / 2) * 0.22));
           } else {
-            const organicX = Math.sin(tSec * 1.1 + idx * 1.7) * 6;
-            const organicY = Math.cos(tSec * 0.95 + idx * 2.1) * 5;
+            const organicX = Math.sin(tSec * 0.55 + idx * 1.9) * 2.2;
+            const organicY = Math.cos(tSec * 0.48 + idx * 2.3) * 2.0;
             tx = baseX + shiftX + organicX;
             ty = baseY + shiftY + organicY;
 
-            // Ball-carrier or receiver moves fluidly to the active pass segment!
+            // Ball-carrier or receiver moves smoothly to the active ball node without breaking team shape wildly
             if (slot.playerId === activePlayerId && elapsed < lineFadeMs) {
-              tx = segToX + (isHome ? -7 : 7);
-              ty = segToY;
+              const distToTarget = Math.hypot(segToX - tx, segToY - ty);
+              const pull = distToTarget < 190 ? 0.85 : 0.48;
+              tx = tx + (segToX + (isHome ? -6 : 6) - tx) * pull;
+              ty = ty + (segToY - ty) * pull;
             } else if (slot.playerId === passerPlayerId && elapsed < lineFadeMs) {
-              tx = segFromX;
-              ty = segFromY;
+              const distToPass = Math.hypot(segFromX - tx, segFromY - ty);
+              const pull = distToPass < 170 ? 0.72 : 0.35;
+              tx = tx + (segFromX - tx) * pull;
+              ty = ty + (segFromY - ty) * pull;
             } else if (slot.playerId === closestDefId) {
-              // Pressing defender steps aggressively toward the ball!
-              tx = tx * 0.58 + st.bx * 0.42;
-              ty = ty * 0.58 + st.by * 0.42;
+              // Pressing defender steps out cleanly (capped 54px from anchor so defensive line stays intact)
+              const dxPress = st.bx - tx;
+              const dyPress = st.by - ty;
+              const dPress = Math.hypot(dxPress, dyPress);
+              if (dPress > 1) {
+                const step = Math.min(54, dPress * 0.3);
+                tx += (dxPress / dPress) * step;
+                ty += (dyPress / dPress) * step;
+              }
             }
           }
 
@@ -686,18 +729,20 @@ export function MatchDayView() {
           ty = Math.max(padY + 14, Math.min(padY + fh - 14, ty));
 
           const prev = st.playerPos[slot.playerId] ?? { x: tx, y: ty };
-          const lerpSpeed = slot.playerId === activePlayerId ? 0.1 : 0.058;
+          const lerpSpeed = slot.playerId === activePlayerId ? 0.085 : 0.042;
           let px = prev.x + (tx - prev.x) * lerpSpeed;
           let py = prev.y + (ty - prev.y) * lerpSpeed;
 
-          // Lightweight spatial separation steering so players don't stack on top of each other
-          for (const [otherId, otherPos] of Object.entries(st.playerPos)) {
+          // Gentle spatial separation so discs never overlap awkwardly
+          for (const otherId in st.playerPos) {
             if (otherId === slot.playerId) continue;
+            const otherPos = st.playerPos[otherId];
             const dx = px - otherPos.x;
             const dy = py - otherPos.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist > 0.1 && dist < 21) {
-              const push = (21 - dist) * 0.18;
+            const distSq = dx * dx + dy * dy;
+            if (distSq > 0.1 && distSq < 361) {
+              const dist = Math.sqrt(distSq);
+              const push = (19 - dist) * 0.09;
               px += (dx / dist) * push;
               py += (dy / dist) * push;
             }
@@ -706,8 +751,8 @@ export function MatchDayView() {
           py = Math.max(padY + 12, Math.min(padY + fh - 12, py));
           st.playerPos[slot.playerId] = { x: px, y: py };
 
-          // Cover Shadow Cone behind pressing defender!
-          if (slot.playerId === closestDefId && showPassLines) {
+          // Cover Shadow Cone behind pressing defender
+          if (slot.playerId === closestDefId && passLinesOn) {
             const ang = Math.atan2(py - st.by, px - st.bx);
             ctx.save();
             ctx.beginPath();
@@ -773,7 +818,7 @@ export function MatchDayView() {
           }
 
           // Player surname pill underneath
-          if (showNames && playerObj) {
+          if (namesOn && playerObj) {
             const surname = playerObj.name.split(' ').slice(-1)[0].slice(0, 11);
             ctx.font = '600 8.5px Inter, sans-serif';
             const tw = ctx.measureText(surname).width + 8;
@@ -787,8 +832,8 @@ export function MatchDayView() {
         });
       };
 
-      drawTeam(liveSession.home, true, '#0284c7', '#7dd3fc', '#f59e0b', '#e0f2fe');
-      drawTeam(liveSession.away, false, '#e11d48', '#fda4af', '#9333ea', '#ffe4e6');
+      drawTeam(session.home, true, '#0284c7', '#7dd3fc', '#f59e0b', '#e0f2fe');
+      drawTeam(session.away, false, '#e11d48', '#fda4af', '#9333ea', '#ffe4e6');
 
       // 8. Ball motion trail & shaded football
       for (let i = 1; i < st.trail.length; i++) {
@@ -827,9 +872,9 @@ export function MatchDayView() {
       // 9. Broadcast Goal Celebration Banner Overlay
       if (isGoalFlashing) {
         const remaining = st.goalFlashUntil - now;
-        const alpha = Math.min(1, remaining / 900);
+        const alpha = Math.min(1, remaining / 650);
         // Expanding goal shockwave ring
-        const ringR = 16 + (1 - remaining / 2600) * 110;
+        const ringR = 16 + (1 - Math.max(0, remaining) / 2100) * 105;
         const gx = st.goalSide === 'home' ? padX + fw : padX;
         ctx.beginPath();
         ctx.arc(gx, h / 2, ringR, 0, Math.PI * 2);
@@ -863,7 +908,7 @@ export function MatchDayView() {
 
     rafId = window.requestAnimationFrame(renderFrame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [liveSession, playersById, showZones, showNames, showPassLines]);
+  }, [activeFixtureId]);
 
   const topRatedPlayers = useMemo(() => {
     if (!liveSession) return [];

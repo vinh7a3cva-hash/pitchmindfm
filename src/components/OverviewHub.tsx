@@ -57,7 +57,6 @@ export function OverviewHub() {
     toggleOppositionInstruction,
     liveSession,
     setActiveTab,
-    playCurrentWeek,
     startNextSeason,
   } = useGameStore();
 
@@ -366,11 +365,11 @@ export function OverviewHub() {
 
             <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0">
               <button
-                onClick={liveSession ? () => setActiveTab('matchday') : playCurrentWeek}
+                onClick={liveSession ? () => setActiveTab('matchday') : () => setActiveTab('prematch')}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-950/60 transition"
               >
                 <Play className="w-4 h-4 fill-current" />
-                {liveSession ? `Quay lại trận đang đá (${liveSession.minute}')` : 'Vào phòng thay đồ & Đá trận'}
+                {liveSession ? `Quay lại trận đang đá (${liveSession.minute}')` : 'Vào Sảnh Họp báo & Chuẩn bị Trận'}
               </button>
               <button
                 onClick={() => setActiveTab('tactics')}

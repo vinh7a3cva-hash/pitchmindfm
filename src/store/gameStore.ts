@@ -49,6 +49,7 @@ export const useGameStore = create<GameStore>((...a) => ({
   trainingFocus: 'match_tactics',
   individualTraining: [],
   skillTrainingPlans: [],
+  positionTrainingPlans: [],
   managerSupport: 78,
   lastTeamMeetingWeek: -10,
   ucl: null,

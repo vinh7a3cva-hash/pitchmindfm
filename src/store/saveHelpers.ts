@@ -36,7 +36,14 @@ const PLAYER_SCALAR_KEYS = [
   'positionGroup',
 ] as const;
 
-const PLAYER_DEEP_KEYS = ['recentRatings', 'traits', 'loanInfo', 'careerStats', 'attributes'] as const;
+const PLAYER_DEEP_KEYS = [
+  'recentRatings',
+  'traits',
+  'secondaryPositions',
+  'loanInfo',
+  'careerStats',
+  'attributes',
+] as const;
 
 export interface CompactPlayerDiffContainer {
   formatVersion?: number;

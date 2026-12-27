@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Layers, Move, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Layers, Move, Play, RefreshCw } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import {
   computeIpZone,
@@ -17,6 +17,11 @@ export function TacticsBoard() {
     userClubId,
     tacticsByClub,
     playersById,
+    currentWeek,
+    maxWeeks,
+    liveSession,
+    setActiveTab,
+    playCurrentWeek,
     setFormation,
     applyStylePreset,
     updateTactics,
@@ -75,6 +80,31 @@ export function TacticsBoard() {
 
   return (
     <div className="space-y-5">
+      {/* Pre-Match Lineup Confirmation Bar */}
+      {currentWeek <= maxWeeks && !liveSession && (
+        <div className="bg-gradient-to-r from-slate-900 via-emerald-950/35 to-slate-900 border border-emerald-500/35 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => setActiveTab('prematch')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Sảnh Họp báo &amp; Soi Đối thủ</span>
+            </button>
+            <span className="text-slate-300">
+              Kiểm tra thể lực, chấn thương &amp; sơ đồ trước giờ bóng lăn (tự động lưu sau mỗi điều chỉnh).
+            </span>
+          </div>
+          <button
+            onClick={playCurrentWeek}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shadow-lg shadow-emerald-950/50 transition"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Chốt Đội hình → Bắt đầu Trận đấu 2D!</span>
+          </button>
+        </div>
+      )}
+
       {/* Top Bar: Formation & Tactical Style Presets */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">

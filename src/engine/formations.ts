@@ -422,14 +422,14 @@ export function getPositionFit(
   }
 
   if (player.positionGroup === targetGroup) return 1.0;
-  // Check secondary positions
+  // Check secondary positions (Accomplished / Trained multi-position versatility)
   for (const s of secondaries) {
-    if (targetGroup === 'DEF' && ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(s)) return 0.9;
-    if (targetGroup === 'DM' && s === 'CDM') return 0.9;
-    if (targetGroup === 'CM' && s === 'CM') return 0.9;
-    if (targetGroup === 'AM' && s === 'CAM') return 0.9;
-    if (targetGroup === 'W' && ['LW', 'RW', 'LM', 'RM'].includes(s)) return 0.9;
-    if (targetGroup === 'ST' && ['ST', 'CF'].includes(s)) return 0.9;
+    if (targetGroup === 'DEF' && ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(s)) return 0.94;
+    if (targetGroup === 'DM' && s === 'CDM') return 0.95;
+    if (targetGroup === 'CM' && s === 'CM') return 0.95;
+    if (targetGroup === 'AM' && s === 'CAM') return 0.95;
+    if (targetGroup === 'W' && ['LW', 'RW', 'LM', 'RM'].includes(s)) return 0.95;
+    if (targetGroup === 'ST' && ['ST', 'CF'].includes(s)) return 0.95;
   }
   // Adjacent tactical groups
   if ((player.positionGroup === 'DM' && targetGroup === 'CM') || (player.positionGroup === 'CM' && targetGroup === 'DM')) return 0.85;

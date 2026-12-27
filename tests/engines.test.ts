@@ -15,7 +15,8 @@ import {
   UCL_KO_LEG_WEEKS,
   UCL_SWISS_MD_WEEKS,
 } from '../src/engine/cupEngine.ts';
-import { autoPickTactics } from '../src/engine/formations.ts';
+import { autoPickTactics, getPositionFit } from '../src/engine/formations.ts';
+import { processWeeklyPositionTraining } from '../src/engine/developmentEngine.ts';
 import {
   createLiveMatchSession,
   extractMatchResult,
@@ -303,4 +304,22 @@ test('Transfer Engine & Save Helpers work reliably', () => {
   assert.equal(summary.slotId, 'slot_2');
   assert.equal(summary.clubName, 'Seller FC');
   assert.equal(summary.managerName, 'HLV Minh');
+});
+
+test('Position Training adds secondaryPositions and boosts multi-position getPositionFit', () => {
+  const club = makeClub('c_pos', 'Versatile FC', 'lg_1', 80, 80);
+  const winger = makePlayer('p_wing', club, 'LW', 'W', 81);
+  winger.secondaryPositions = [];
+  const beforeFit = getPositionFit(winger, 'ST', 'ST');
+
+  const playersMap: Record<string, Player> = { p_wing: winger };
+  let plans = [{ playerId: 'p_wing', targetPosition: 'ST', weeksCompleted: 0, weeksRequired: 4 }];
+  for (let w = 1; w <= 4; w++) {
+    const res = processWeeklyPositionTraining(w, club.id, playersMap, plans, 3);
+    plans = res.remainingPlans;
+  }
+  assert.equal(plans.length, 0, 'Position training plan should complete after 4 weeks');
+  assert.ok(winger.secondaryPositions.includes('ST'), 'Player should permanently learn ST');
+  const afterFit = getPositionFit(winger, 'ST', 'ST');
+  assert.ok(afterFit >= 0.93 && afterFit > beforeFit, `Expected ST fit >= 0.93, got ${afterFit}`);
 });

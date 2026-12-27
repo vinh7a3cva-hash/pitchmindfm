@@ -59,11 +59,20 @@ export function PlayerProfileModal({ player, onClose }: Props) {
           <div className="flex items-center gap-3.5">
             <PlayerAvatar player={player} size="xl" />
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-xs font-bold">
                   {player.position}
                 </span>
-                <h3 className="text-xl font-bold text-slate-100">{player.name}</h3>
+                {(player.secondaryPositions ?? []).map((sp) => (
+                  <span
+                    key={sp}
+                    title="Vị trí phụ có thể đá tốt"
+                    className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-semibold"
+                  >
+                    {sp}
+                  </span>
+                ))}
+                <h3 className="text-xl font-bold text-slate-100 ml-1">{player.name}</h3>
               </div>
               <p className="text-xs text-slate-400 mt-1">
                 {player.clubName} • {player.nation} • {player.age} tuổi •{' '}
@@ -73,18 +82,6 @@ export function PlayerProfileModal({ player, onClose }: Props) {
             </div>
           </div>
           <div className="flex items-start gap-2">
-            {player.cardUrl && (
-              <img
-                src={player.cardUrl}
-                alt={player.name}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-                className="w-16 h-auto rounded-md object-contain hidden sm:block"
-              />
-            )}
             <button onClick={onClose} className="p-1 text-slate-400 hover:text-white cursor-pointer">
               <X className="w-5 h-5" />
             </button>

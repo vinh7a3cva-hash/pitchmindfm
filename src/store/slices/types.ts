@@ -11,6 +11,7 @@ import type {
   NewsItem,
   Player,
   PlayerSkillPlan,
+  PositionTrainingPlan,
   SeasonAwardRecord,
   SetPieceConfig,
   SkillTrackId,
@@ -31,6 +32,7 @@ import type { DerbyInfo, PressConferenceBonus, PressOption } from '../../engine/
 
 export type ActiveTab =
   | 'overview'
+  | 'prematch'
   | 'tactics'
   | 'setpieces'
   | 'training'
@@ -62,6 +64,7 @@ export interface SavedCareerPayload {
   trainingFocus?: TrainingFocus;
   individualTraining?: IndividualTrainingPlan[];
   skillTrainingPlans?: PlayerSkillPlan[];
+  positionTrainingPlans?: PositionTrainingPlan[];
   managerSupport?: number;
   lastTeamMeetingWeek?: number;
   ucl?: CupCompetition | null;
@@ -125,6 +128,7 @@ export interface GameStore {
   trainingFocus: TrainingFocus;
   individualTraining: IndividualTrainingPlan[];
   skillTrainingPlans: PlayerSkillPlan[];
+  positionTrainingPlans: PositionTrainingPlan[];
   managerSupport: number; // 0-100
   lastTeamMeetingWeek: number;
 
@@ -200,6 +204,7 @@ export interface GameStore {
   setTrainingFocus: (focus: TrainingFocus) => void;
   assignIndividualTraitTraining: (playerId: string, targetTrait: string) => void;
   assignSkillTraining: (playerId: string, trackId: SkillTrackId | null) => void;
+  assignPositionTraining: (playerId: string, targetPosition: string | null) => void;
   loanOutPlayer: (playerId: string, targetClubId: string, wageSharePct: number) => void;
   recallLoanedPlayer: (playerId: string) => void;
   loanInPlayer: (playerId: string) => { ok: boolean; message: string };
