@@ -6,7 +6,29 @@ const API_BASE =
     (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL) ||
   'http://127.0.0.1:8787';
 
+const SESSION_BEARER_KEY = 'pm_cloud_bearer_v1';
 let cachedCsrfToken = '';
+let cachedSessionToken = '';
+
+function loadSessionToken(): string {
+  if (cachedSessionToken) return cachedSessionToken;
+  try {
+    cachedSessionToken = window.sessionStorage.getItem(SESSION_BEARER_KEY) ?? '';
+  } catch {
+    cachedSessionToken = '';
+  }
+  return cachedSessionToken;
+}
+
+function saveSessionToken(token: string): void {
+  cachedSessionToken = token;
+  try {
+    if (!token) window.sessionStorage.removeItem(SESSION_BEARER_KEY);
+    else window.sessionStorage.setItem(SESSION_BEARER_KEY, token);
+  } catch {
+    // ignore storage restrictions
+  }
+}
 
 export interface CloudUser {
   userId: string;
@@ -52,6 +74,10 @@ async function apiFetch<T>(
     if (init.body && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
+    const bearer = loadSessionToken();
+    if (bearer && !headers['Authorization']) {
+      headers['Authorization'] = `Bearer ${bearer}`;
+    }
     if (cachedCsrfToken && init.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method)) {
       headers['X-CSRF-Token'] = cachedCsrfToken;
     }
@@ -82,19 +108,20 @@ export async function checkBackendHealth(): Promise<{ online: boolean; security?
   const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>(
     '/api/health',
     {},
-    IS_REMOTE_API ? 12000 : 1500
+    IS_REMOTE_API ? 15000 : 1500
   );
   return { online: res.ok && res.data?.status === 'ok', security: res.data?.security };
 }
 
 export async function getCurrentUser(): Promise<CloudUser | null> {
-  const res = await apiFetch<{ user: CloudUser; csrfToken: string }>(
+  const res = await apiFetch<{ user: CloudUser; csrfToken: string; sessionToken?: string }>(
     '/api/auth/me',
     {},
-    IS_REMOTE_API ? 12000 : 2500
+    IS_REMOTE_API ? 15000 : 2500
   );
   if (res.ok && res.data) {
     cachedCsrfToken = res.data.csrfToken;
+    if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
     return res.data.user;
   }
   return null;
@@ -104,12 +131,16 @@ export async function registerAccount(
   username: string,
   password: string
 ): Promise<{ ok: boolean; user?: CloudUser; error?: string }> {
-  const res = await apiFetch<{ user: CloudUser; csrfToken: string }>('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  });
+  const res = await apiFetch<{ user: CloudUser; csrfToken: string; sessionToken?: string }>(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }
+  );
   if (res.ok && res.data) {
     cachedCsrfToken = res.data.csrfToken;
+    if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
     return { ok: true, user: res.data.user };
   }
   return { ok: false, error: res.error };
@@ -119,20 +150,44 @@ export async function loginAccount(
   username: string,
   password: string
 ): Promise<{ ok: boolean; user?: CloudUser; error?: string }> {
-  const res = await apiFetch<{ user: CloudUser; csrfToken: string }>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  });
+  const res = await apiFetch<{ user: CloudUser; csrfToken: string; sessionToken?: string }>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }
+  );
   if (res.ok && res.data) {
     cachedCsrfToken = res.data.csrfToken;
+    if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
     return { ok: true, user: res.data.user };
   }
   return { ok: false, error: res.error };
 }
 
+export async function changeCloudPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await apiFetch<{ ok: boolean; csrfToken?: string; sessionToken?: string }>(
+    '/api/auth/change-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }
+  );
+  if (res.ok && res.data) {
+    if (res.data.csrfToken) cachedCsrfToken = res.data.csrfToken;
+    if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
+    return { ok: true };
+  }
+  return { ok: false, error: res.error ?? 'Đổi mật khẩu thất bại.' };
+}
+
 export async function logoutAccount(): Promise<void> {
   await apiFetch('/api/auth/logout', { method: 'POST' });
   cachedCsrfToken = '';
+  saveSessionToken('');
 }
 
 export async function listCloudSaves(): Promise<CloudSlotSummary[]> {
@@ -145,23 +200,32 @@ export async function uploadCloudSave(
   payload: unknown
 ): Promise<{ ok: boolean; hash?: string; error?: string }> {
   const clientHash = await computeSha256Hex(JSON.stringify(payload));
-  const res = await apiFetch<{ ok: boolean; hash: string }>(`/api/saves/${slotId}`, {
-    method: 'PUT',
-    body: JSON.stringify({ payload, clientHash }),
-  }, 15000);
+  const res = await apiFetch<{ ok: boolean; hash: string }>(
+    `/api/saves/${slotId}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ payload, clientHash }),
+    },
+    25000
+  );
   return res.ok && res.data ? { ok: true, hash: res.data.hash } : { ok: false, error: res.error };
 }
 
 export async function downloadCloudSave(
   slotId: SaveSlotId
 ): Promise<{ ok: boolean; payload?: unknown; hash?: string; error?: string }> {
-  const res = await apiFetch<{ payload: unknown; hash: string }>(`/api/saves/${slotId}`, {}, 15000);
+  const res = await apiFetch<{ payload: unknown; hash: string }>(`/api/saves/${slotId}`, {}, 25000);
   if (!res.ok || !res.data) return { ok: false, error: res.error };
   const verifyHash = await computeSha256Hex(JSON.stringify(res.data.payload));
   if (res.data.hash && verifyHash.length === 64 && verifyHash !== res.data.hash) {
-    return { ok: false, error: 'Cảnh báo: Chữ ký SHA-256 tải về từ Cloud không khớp!' };
+    return { ok: false, error: 'Cảnh báo: Chữ ký kiểm tra tải về từ Cloud không khớp!' };
   }
   return { ok: true, payload: res.data.payload, hash: res.data.hash };
+}
+
+export async function deleteCloudSave(slotId: SaveSlotId): Promise<boolean> {
+  const res = await apiFetch<{ ok: boolean }>(`/api/saves/${slotId}`, { method: 'DELETE' });
+  return res.ok;
 }
 
 export async function getLeaderboard(): Promise<LeaderboardEntry[]> {

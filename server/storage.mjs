@@ -46,6 +46,14 @@ function createLocalDiskStorage(dataDir) {
       return { ok: true };
     },
 
+    async updateUserPassword(lowerUsername, newPasswordHash) {
+      const users = await readJsonFile(usersFile, {});
+      if (!users[lowerUsername]) return { ok: false };
+      users[lowerUsername] = { ...users[lowerUsername], passwordHash: newPasswordHash };
+      await atomicWriteJson(usersFile, users);
+      return { ok: true };
+    },
+
     async listUserSaves(userId) {
       const slots = [];
       for (const slotId of ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5']) {
@@ -175,6 +183,16 @@ export function createSupabaseStorage(supabaseUrl, serviceKey, fetchImpl = globa
         if (err?.status === 409) return { ok: false, conflict: true };
         throw err;
       }
+    },
+
+    async updateUserPassword(lowerUsername, newPasswordHash) {
+      const q = encodeURIComponent(lowerUsername);
+      await sbRequest(`pm_users?username_lower=eq.${q}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ password_hash: newPasswordHash }),
+      });
+      return { ok: true };
     },
 
     async listUserSaves(userId) {

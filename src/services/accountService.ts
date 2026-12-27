@@ -1,5 +1,7 @@
 import {
+  changeCloudPassword,
   checkBackendHealth,
+  deleteCloudSave,
   downloadCloudSave,
   getCurrentUser,
   listCloudSaves,
@@ -246,30 +248,39 @@ export async function fetchSlotFromCloudIfOnline(
   return res.ok ? res.payload ?? null : null;
 }
 
+export async function changeAccountPassword(
+  account: AccountProfile | null,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!account) return { ok: false, error: 'Bạn chưa đăng nhập.' };
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    return { ok: false, error: 'Mật khẩu mới phải dài tối thiểu 8 ký tự.' };
+  }
+  if (account.mode === 'cloud') {
+    return changeCloudPassword(currentPassword, newPassword);
+  }
+  const accounts = readLocalAccounts();
+  const key = account.username.toLowerCase();
+  const rec = accounts[key];
+  if (!rec) return { ok: false, error: 'Không tìm thấy tài khoản cục bộ.' };
+  const candidateHash = await deriveLocalPasswordHash(currentPassword, rec.saltHex);
+  if (candidateHash !== rec.hashHex) {
+    return { ok: false, error: 'Mật khẩu hiện tại không chính xác.' };
+  }
+  const saltBytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(saltBytes);
+  const saltHex = bytesToHex(saltBytes);
+  const hashHex = await deriveLocalPasswordHash(newPassword, saltHex);
+  accounts[key] = { ...rec, saltHex, hashHex };
+  writeLocalAccounts(accounts);
+  return { ok: true };
+}
+
 export async function deleteSlotOnCloudIfOnline(
   account: AccountProfile | null,
   slotId: SaveSlotId
 ): Promise<void> {
   if (!account || account.mode !== 'cloud') return;
-  // Best-effort remote delete (reuses authenticated DELETE /api/saves/:slotId)
-  const apiBase =
-    (typeof import.meta !== 'undefined' &&
-      (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL) ||
-    'http://127.0.0.1:8787';
-  const me = await getCurrentUser();
-  if (!me) return;
-  try {
-    // Re-use session csrf via backendClient by uploading/deleting cleanly
-    const res = await fetch(`${apiBase}/api/auth/me`, { credentials: 'include' });
-    const data = await res.json().catch(() => ({}));
-    if (data?.csrfToken) {
-      await fetch(`${apiBase}/api/saves/${slotId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'X-CSRF-Token': data.csrfToken },
-      });
-    }
-  } catch {
-    // ignore offline errors
-  }
+  await deleteCloudSave(slotId).catch(() => false);
 }

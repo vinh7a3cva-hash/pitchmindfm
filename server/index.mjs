@@ -72,9 +72,14 @@ export async function createAppServer(options = {}) {
 
   function getSession(req) {
     const cookies = parseCookies(req.headers.cookie);
-    const token = cookies['__Host-pm_session'] ?? cookies['pm_session'];
+    let token = cookies['__Host-pm_session'] ?? cookies['pm_session'];
+    if (!token && typeof req.headers.authorization === 'string') {
+      const m = req.headers.authorization.match(/^Bearer\s+(.+)$/i);
+      if (m) token = m[1].trim();
+    }
     if (!token) return null;
-    return verifySessionToken(token, authSecret);
+    const session = verifySessionToken(token, authSecret);
+    return session ? { ...session, _token: token } : null;
   }
 
   function verifyCsrf(req, session) {
@@ -182,7 +187,7 @@ export async function createAppServer(options = {}) {
         );
         res.setHeader('Set-Cookie', buildSessionCookie(token, isSecureCookie));
         await appendAuditLog(dataDir, { event: 'auth_register_ok', ip, userId });
-        sendJson(res, 201, { user: { userId, username }, csrfToken: csrf });
+        sendJson(res, 201, { user: { userId, username }, csrfToken: csrf, sessionToken: token });
         return;
       }
 
@@ -221,6 +226,7 @@ export async function createAppServer(options = {}) {
         sendJson(res, 200, {
           user: { userId: user.userId, username: user.username },
           csrfToken: csrf,
+          sessionToken: token,
         });
         return;
       }
@@ -243,7 +249,56 @@ export async function createAppServer(options = {}) {
         sendJson(res, 200, {
           user: { userId: session.userId, username: session.username },
           csrfToken: session.csrf,
+          sessionToken: session._token,
         });
+        return;
+      }
+
+      // --- AUTH: CHANGE PASSWORD ---
+      if (req.method === 'POST' && pathname === '/api/auth/change-password') {
+        const authCheck = authLimiter.check(`chpw:${ip}`);
+        if (!authCheck.allowed) {
+          res.setHeader('Retry-After', String(authCheck.retryAfterSec));
+          sendJson(res, 429, { error: 'Thao tác quá nhanh. Vui lòng chờ rồi thử lại.' });
+          return;
+        }
+        const session = getSession(req);
+        if (!session) {
+          sendJson(res, 401, { error: 'Vui lòng đăng nhập để đổi mật khẩu.' });
+          return;
+        }
+        if (!verifyCsrf(req, session)) {
+          sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
+          return;
+        }
+        const body = await readJsonBody(req, 16 * 1024);
+        const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+        const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+        if (newPassword.length < 8 || newPassword.length > 128) {
+          sendJson(res, 400, { error: 'Mật khẩu mới phải dài tối thiểu 8 ký tự.' });
+          return;
+        }
+        const lowerKey = session.username.toLowerCase();
+        const user = await storage.getUserByLowerUsername(lowerKey);
+        if (!user || !verifyPassword(currentPassword, user.passwordHash)) {
+          await appendAuditLog(dataDir, { event: 'auth_chpw_failed', ip, userId: session.userId });
+          sendJson(res, 401, { error: 'Mật khẩu hiện tại không chính xác.' });
+          return;
+        }
+        await storage.updateUserPassword(lowerKey, hashPassword(newPassword));
+        const csrf = crypto.randomBytes(24).toString('hex');
+        const token = signSessionToken(
+          {
+            userId: session.userId,
+            username: session.username,
+            csrf,
+            exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+          },
+          authSecret
+        );
+        res.setHeader('Set-Cookie', buildSessionCookie(token, isSecureCookie));
+        await appendAuditLog(dataDir, { event: 'auth_chpw_ok', ip, userId: session.userId });
+        sendJson(res, 200, { ok: true, csrfToken: csrf, sessionToken: token });
         return;
       }
 
@@ -295,14 +350,14 @@ export async function createAppServer(options = {}) {
             sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
             return;
           }
-          const body = await readJsonBody(req, 8 * 1024 * 1024);
+          const body = await readJsonBody(req, 12 * 1024 * 1024);
           const payload = body.payload;
           if (
             !payload ||
             typeof payload !== 'object' ||
             typeof payload.userClubId !== 'string' ||
             !payload.clubsById ||
-            !payload.playersById
+            (!payload.playersById && !payload.playerDeltas)
           ) {
             sendJson(res, 400, { error: 'Dữ liệu Save không hợp lệ.' });
             return;

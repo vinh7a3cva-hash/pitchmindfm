@@ -10,6 +10,7 @@ import {
   UserCheck,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { SAVE_SLOT_IDS, type SaveSlotId } from '../store/persistence';
@@ -87,6 +88,7 @@ export function ClubSelect({
   const [customMgrName, setCustomMgrName] = useState(managerName || 'HLV Trưởng');
   const [selectedSlotId, setSelectedSlotId] = useState<SaveSlotId>(initialSlotId);
   const [previewClubId, setPreviewClubId] = useState<string>(initialClubId ?? '');
+  const [mobileDossierOpen, setMobileDossierOpen] = useState(Boolean(initialClubId));
 
   const activeLeague = selectedLeagueId || leagues[0]?.id || '';
 
@@ -123,10 +125,10 @@ export function ClubSelect({
   const inspectedCoach = inspectedClub?.coachId ? managersById[inspectedClub.coachId] : undefined;
 
   return (
-    <div className="min-h-screen text-slate-100 pb-12">
+    <div className="min-h-dvh text-slate-100 pb-12">
       {/* Top Career Setup Header */}
-      <div className="border-b border-white/10 bg-slate-950/60 backdrop-blur-xl sticky top-0 z-20">
-        <div className="max-w-[1440px] mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-white/10 bg-slate-950/75 backdrop-blur-xl sticky top-0 z-20 safe-top">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-5 pb-3 pt-1 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3">
             {onBackToLobby && (
               <button
@@ -273,6 +275,7 @@ export function ClubSelect({
                   onClick={() => {
                     playUiClick();
                     setPreviewClubId(club.id);
+                    setMobileDossierOpen(true);
                   }}
                   onDoubleClick={() => {
                     playSuccessChime();
@@ -335,16 +338,35 @@ export function ClubSelect({
             )}
           </div>
 
-          {/* Right: Sticky Live Club Dossier Preview */}
+          {/* Right: Desktop Sticky Live Club Dossier Preview + Mobile Bottom-Sheet Modal */}
           {inspectedClub && (
-            <div className="lg:col-span-4 lg:sticky lg:top-20 fm-surface rounded-2xl overflow-hidden border-emerald-500/40">
+            <div
+              className={`${
+                mobileDossierOpen
+                  ? 'fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:block'
+                  : 'hidden lg:block'
+              } lg:col-span-4 lg:sticky lg:top-20`}
+              onClick={() => setMobileDossierOpen(false)}
+            >
               <div
-                className="p-5 border-b border-white/10"
-                style={{
-                  background: `linear-gradient(135deg, ${inspectedClub.primaryColor ?? '#10b981'}38 0%, rgba(10, 18, 34, 0.88) 75%)`,
-                }}
+                className="w-full max-h-[86dvh] overflow-y-auto rounded-t-3xl lg:rounded-2xl fm-surface border-emerald-500/40 mobile-bottom-nav lg:pb-0"
+                onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center gap-3.5">
+                <div
+                  className="p-5 border-b border-white/10 relative"
+                  style={{
+                    background: `linear-gradient(135deg, ${inspectedClub.primaryColor ?? '#10b981'}38 0%, rgba(10, 18, 34, 0.92) 75%)`,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMobileDossierOpen(false)}
+                    className="lg:hidden absolute right-3 top-3 p-2 rounded-xl bg-slate-950/80 border border-slate-700 text-slate-200 cursor-pointer"
+                    aria-label="Đóng hồ sơ CLB"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-3.5 pr-10 lg:pr-0">
                   <ClubBadge club={inspectedClub} size="lg" />
                   <div className="min-w-0">
                     <h2 className="text-xl font-black text-white truncate">{inspectedClub.name}</h2>
@@ -426,11 +448,12 @@ export function ClubSelect({
                       slotId: selectedSlotId,
                     });
                   }}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-950/70 transition"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-950/70 transition"
                 >
                   <span>Ký hợp đồng dẫn dắt {inspectedClub.name}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+              </div>
               </div>
             </div>
           )}

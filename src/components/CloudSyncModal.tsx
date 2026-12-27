@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
   Cloud,
   CloudOff,
+  KeyRound,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -14,8 +14,10 @@ import {
   submitLeaderboard,
   type LeaderboardEntry,
 } from '../services/backendClient';
+import { changeAccountPassword } from '../services/accountService';
 import { useGameStore } from '../store/gameStore';
 import { playSuccessChime } from '../engine/soundEngine';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface Props {
   onClose: () => void;
@@ -40,15 +42,15 @@ export function CloudSyncModal({ onClose }: Props) {
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Change Password form state
+  const [showPwForm, setShowPwForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const isCloud = currentAccount?.mode === 'cloud';
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   useEffect(() => {
     if (!isCloud) return;
@@ -67,10 +69,13 @@ export function CloudSyncModal({ onClose }: Props) {
     await saveGame(activeSlotId);
     setBusy(false);
     playSuccessChime();
+    const synced = useGameStore
+      .getState()
+      .saveSlots.find((s) => s.slotId === activeSlotId)?.syncedCloud;
     setStatusMsg({
       ok: true,
-      text: isCloud
-        ? `Đã đồng bộ tức thì Ô #${activeSlotId.replace('slot_', '')} lên Máy chủ Tài khoản (SHA-256 ✓).`
+      text: synced
+        ? `Đã đồng bộ tức thì Ô #${activeSlotId.replace('slot_', '')} lên Cloud (sẵn sàng mở trên mọi thiết bị).`
         : `Đã lưu an toàn Ô #${activeSlotId.replace('slot_', '')} vào Tài khoản @${currentAccount?.username}.`,
     });
   };
@@ -97,6 +102,31 @@ export function CloudSyncModal({ onClose }: Props) {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      setStatusMsg({ ok: false, text: 'Mật khẩu mới phải dài tối thiểu 8 ký tự.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setStatusMsg({ ok: false, text: 'Mật khẩu xác nhận không khớp.' });
+      return;
+    }
+    setBusy(true);
+    const res = await changeAccountPassword(currentAccount, currentPassword, newPassword);
+    setBusy(false);
+    if (res.ok) {
+      playSuccessChime();
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPwForm(false);
+      setStatusMsg({ ok: true, text: 'Đã đổi mật khẩu tài khoản thành công!' });
+    } else {
+      setStatusMsg({ ok: false, text: res.error ?? 'Đổi mật khẩu thất bại.' });
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
@@ -116,7 +146,7 @@ export function CloudSyncModal({ onClose }: Props) {
                 Tài khoản @{currentAccount?.username ?? 'HLV'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                Tiến trình tự động lưu theo tài khoản • Bảo mật PBKDF2 + SHA-256
+                5 ô sự nghiệp riêng biệt • Đồng bộ đa thiết bị qua Cloud
               </p>
             </div>
           </div>
@@ -183,6 +213,13 @@ export function CloudSyncModal({ onClose }: Props) {
               </button>
             )}
             <button
+              onClick={() => setShowPwForm((v) => !v)}
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-sky-400" />
+              Đổi mật khẩu
+            </button>
+            <button
               onClick={async () => {
                 await logoutAccountSession();
                 onClose();
@@ -193,24 +230,59 @@ export function CloudSyncModal({ onClose }: Props) {
               Đăng xuất
             </button>
           </div>
-        </div>
 
-        {/* Security Guarantees */}
-        <div className="grid grid-cols-2 gap-2 text-[11px]">
-          {[
-            ['Cô lập theo Tài khoản', 'Mỗi tài khoản có 5 ô sự nghiệp tách biệt'],
-            ['Chữ ký SHA-256', 'Kiểm tra toàn vẹn dữ liệu chống sửa trái phép'],
-            ['Xác thực PBKDF2 + HMAC', 'Mật khẩu băm muối + Cookie HttpOnly & CSRF'],
-            ['Lọc XSS & CSP', 'Chặn mã độc, Prototype Pollution & Clickjacking'],
-          ].map(([title, sub]) => (
-            <div key={title} className="bg-slate-950/70 border border-emerald-500/20 rounded-xl p-2.5">
-              <div className="font-bold text-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 shrink-0" />
-                <span>{title}</span>
+          {showPwForm && (
+            <form
+              onSubmit={handleChangePassword}
+              className="pt-3 mt-2 border-t border-slate-800 space-y-2.5"
+            >
+              <div className="font-bold text-slate-200">Đổi mật khẩu tài khoản</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Mật khẩu hiện tại"
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:border-emerald-400 focus:outline-none"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mật khẩu mới (≥8 ký tự)"
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:border-emerald-400 focus:outline-none"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu mới"
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:border-emerald-400 focus:outline-none"
+                />
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">{sub}</div>
-            </div>
-          ))}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPwForm(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Cập nhật mật khẩu
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
         {/* Global Hall of Fame Leaderboard (when Cloud server online) */}

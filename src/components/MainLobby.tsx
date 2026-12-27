@@ -7,7 +7,6 @@ import {
   Flame,
   FolderOpen,
   Globe2,
-  Lock,
   LogIn,
   LogOut,
   Play,
@@ -119,9 +118,9 @@ export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between text-slate-100">
+    <div className="min-h-dvh flex flex-col justify-between text-slate-100">
       {/* Top Broadcast Title Bar */}
-      <header className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-slate-950/45 backdrop-blur-md">
+      <header className="px-4 sm:px-6 pb-3.5 safe-top flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/55 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <img
             src="/icons/icon.svg"
@@ -294,12 +293,12 @@ export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
       )}
 
       {/* Center AAA Lobby Stage */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 lg:py-10 flex items-center">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-stretch fm-fade-in">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 lg:py-10 flex items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 w-full items-stretch fm-fade-in">
           {/* LEFT STAGE (7 cols): Hero + Account Auth Gate OR Logged-in Career Launcher */}
           <div className="lg:col-span-7 flex flex-col justify-between gap-5">
             <div className="space-y-3">
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-[1.1] drop-shadow-lg">
+              <h1 className="text-[clamp(2rem,6vw,3.15rem)] font-black tracking-tight text-white leading-[1.1] drop-shadow-lg">
                 Xây Dựng Đế Chế <br />
                 <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 bg-clip-text text-transparent">
                   Bóng Đá Của Riêng Bạn
@@ -402,11 +401,7 @@ export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Mật khẩu được mã hóa PBKDF2 • Tự động lưu 5 ô tiến trình riêng cho mỗi tài khoản.</span>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                     <button
                       type="submit"
                       disabled={authBusy}
@@ -627,12 +622,9 @@ export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
       </main>
 
       {/* Bottom Ticker Footer */}
-      <footer className="px-6 py-3 border-t border-white/10 bg-slate-950/55 backdrop-blur-md text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+      <footer className="px-4 sm:px-6 py-3 mobile-bottom-nav border-t border-white/10 bg-slate-950/55 backdrop-blur-md text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
         <span>
           9 Giải Châu Âu (Anh, TBN, Ý, Đức, Pháp, Bồ Đào Nha, Hà Lan, Bỉ, Thổ Nhĩ Kỳ) • ROSHN Saudi League • MLS
-        </span>
-        <span className="text-emerald-400 font-semibold">
-          Lưu tiến trình tự động theo Tài khoản • Bảo mật PBKDF2 &amp; SHA-256
         </span>
       </footer>
 

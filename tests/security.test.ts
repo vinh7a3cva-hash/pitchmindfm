@@ -23,6 +23,8 @@ import {
 } from '../server/security.mjs';
 import { createAppServer } from '../server/index.mjs';
 import { createSupabaseStorage } from '../server/storage.mjs';
+import { hydrateSavePayload, serializeCompactSave } from '../src/store/saveHelpers.ts';
+import type { Club, Player } from '../src/types/game.ts';
 
 test('Client Security: blocks Prototype Pollution, XSS URLs, and CSS Color Injection', () => {
   const malicious = JSON.parse('{"name":"Safe","__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"x":1}}}}');
@@ -322,4 +324,174 @@ test('Supabase Storage Adapter sends authenticated REST queries and maps rows cl
   const saves = await sb.listUserSaves('u-sb-1');
   assert.equal(saves.length, 1);
   assert.equal(saves[0].clubName, 'Real Madrid');
+});
+
+test('Compact Delta Save shrinks payload massively and hydrates with 100% fidelity', () => {
+  const baseClubs: Record<string, Club> = {
+    c1: {
+      id: 'c1',
+      name: 'Manchester United',
+      leagueId: 'pl',
+      leagueName: 'Premier League',
+      reputation: 88,
+      avgOvrTop11: 82,
+      balanceEur: 120_000_000,
+      transferBudgetEur: 80_000_000,
+      wageBudgetWeeklyEur: 3_500_000,
+      stadiumName: 'Old Trafford',
+      stadiumSeats: 74000,
+      logoUrl: 'https://example.com/mu.png',
+    } as Club,
+  };
+  const basePlayers: Record<string, Player> = {};
+  for (let i = 0; i < 500; i++) {
+    basePlayers[`p${i}`] = {
+      id: `p${i}`,
+      name: `Player ${i}`,
+      age: 24,
+      nation: 'England',
+      clubId: 'c1',
+      clubName: 'Manchester United',
+      leagueId: 'pl',
+      position: 'CM',
+      positionGroup: 'MID',
+      ca: 78,
+      pa: 82,
+      marketValueEur: 15_000_000,
+      weeklyWageEur: 60_000,
+      stamina: 100,
+      morale: 78,
+      goals: 0,
+      assists: 0,
+      appearances: 0,
+      recentRatings: [],
+      traits: ['Box-to-Box'],
+      attributes: { passing: 80, vision: 78, tackling: 75, stamina: 82 },
+    } as unknown as Player;
+  }
+
+  const currentPlayers: Record<string, Player> = structuredClone(basePlayers);
+  // Modify only 2 players + add 1 newgen
+  currentPlayers['p0'].goals = 14;
+  currentPlayers['p0'].morale = 92;
+  currentPlayers['p1'].clubId = 'c2';
+  currentPlayers['newgen_1'] = {
+    ...basePlayers['p0'],
+    id: 'newgen_1',
+    name: 'Academy Star',
+    age: 17,
+    ca: 68,
+    pa: 91,
+  };
+
+  const fullPayload = { userClubId: 'c1', clubsById: baseClubs, playersById: currentPlayers };
+  const compact = serializeCompactSave(fullPayload, basePlayers);
+
+  const fullLen = JSON.stringify(fullPayload).length;
+  const compactLen = JSON.stringify(compact).length;
+  assert.equal(compact.formatVersion, 2);
+  assert.equal(Object.keys(compact.playerDeltas).length, 2);
+  assert.equal(Object.keys(compact.customPlayers).length, 1);
+  assert.ok(compactLen < fullLen * 0.1, `Expected >90% reduction, got ${compactLen} vs ${fullLen}`);
+
+  const hydrated = hydrateSavePayload(compact, baseClubs, basePlayers);
+  assert.equal(Object.keys(hydrated.playersById).length, 501);
+  assert.equal(hydrated.playersById['p0'].goals, 14);
+  assert.equal(hydrated.playersById['p0'].morale, 92);
+  assert.equal(hydrated.playersById['p1'].clubId, 'c2');
+  assert.equal(hydrated.playersById['p250'].name, 'Player 250');
+  assert.equal(hydrated.playersById['newgen_1'].name, 'Academy Star');
+});
+
+test('Cross-Browser Bearer Auth, Compact Delta Cloud Save & Change Password work end-to-end', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pm-bearer-'));
+  const server = await createAppServer({ dataDir: tmpDir, isSecureCookie: false });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    // Browser 1 registers and gets Bearer sessionToken (no cookies sent in subsequent requests!)
+    const regRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'acevinh_test', password: 'InitialPassword123!' }),
+    });
+    assert.equal(regRes.status, 201);
+    const reg = (await regRes.json()) as { csrfToken: string; sessionToken: string };
+    assert.ok(reg.sessionToken && reg.sessionToken.includes('.'));
+
+    // Browser 1 uploads a v2 Compact Delta Save using Authorization: Bearer ONLY
+    const compactPayload = {
+      formatVersion: 2,
+      userClubId: 'club_mu',
+      clubsById: { club_mu: { id: 'club_mu', name: 'Manchester United' } },
+      playerDeltas: { p1: { morale: 90, goals: 5 } },
+      customPlayers: {},
+      seasonYear: 2026,
+      currentWeek: 3,
+      managerName: 'acevinh_test',
+    };
+    const putRes = await fetch(`${base}/api/saves/slot_1`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${reg.sessionToken}`,
+        'X-CSRF-Token': reg.csrfToken,
+      },
+      body: JSON.stringify({ payload: compactPayload }),
+    });
+    assert.equal(putRes.status, 200);
+
+    // Browser 2 logs in fresh (zero cookies from Browser 1) and sees Ô #1 immediately!
+    const login2Res = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'acevinh_test', password: 'InitialPassword123!' }),
+    });
+    assert.equal(login2Res.status, 200);
+    const login2 = (await login2Res.json()) as { csrfToken: string; sessionToken: string };
+
+    const listRes = await fetch(`${base}/api/saves`, {
+      headers: { Authorization: `Bearer ${login2.sessionToken}` },
+    });
+    assert.equal(listRes.status, 200);
+    const listJson = (await listRes.json()) as { slots: { slotId: string; clubName: string }[] };
+    assert.equal(listJson.slots.length, 1);
+    assert.equal(listJson.slots[0].clubName, 'Manchester United');
+
+    // Change Password: wrong current password rejected (401)
+    const badChpw = await fetch(`${base}/api/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({ currentPassword: 'WrongPassword!', newPassword: 'NewStrongPassword99!' }),
+    });
+    assert.equal(badChpw.status, 401);
+
+    // Change Password: valid current password succeeds (200) and new password logs in!
+    const okChpw = await fetch(`${base}/api/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({ currentPassword: 'InitialPassword123!', newPassword: 'NewStrongPassword99!' }),
+    });
+    assert.equal(okChpw.status, 200);
+
+    const loginNewRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'acevinh_test', password: 'NewStrongPassword99!' }),
+    });
+    assert.equal(loginNewRes.status, 200);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
 });

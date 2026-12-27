@@ -7,7 +7,6 @@ import {
   FastForward,
   Grid,
   Megaphone,
-  MessageSquareText,
   Pause,
   Play,
   SkipForward,
@@ -29,9 +28,9 @@ import {
   subscribeSoundEnabled,
 } from '../engine/soundEngine';
 import { ClubBadge } from './MediaBadges';
+import { LiveCommentaryCard, type CommentaryFilter } from './matchday/LiveCommentaryCard';
+import { LiveStatsCard } from './matchday/LiveStatsCard';
 import type { MatchEvent } from '../types/game';
-
-type CommentaryFilter = 'all' | 'highlights' | 'tactics';
 
 function getPhaseLabel(ev?: MatchEvent): { label: string; color: string } {
   if (!ev) return { label: 'CHUẨN BỊ GIAO BÓNG', color: 'bg-slate-800/90 text-slate-300 border-slate-600' };
@@ -185,6 +184,7 @@ export function MatchDayView() {
   const [showNames, setShowNames] = useState(true);
   const [showPassLines, setShowPassLines] = useState(true);
   const [commentaryFilter, setCommentaryFilter] = useState<CommentaryFilter>('all');
+  const [mobileMatchTab, setMobileMatchTab] = useState<'commentary' | 'tactics' | 'stats'>('commentary');
   const [preTalkDone, setPreTalkDone] = useState(false);
   const [halfTalkDone, setHalfTalkDone] = useState(false);
   const [selectedOutSlot, setSelectedOutSlot] = useState<string>('');
@@ -962,58 +962,62 @@ export function MatchDayView() {
         </div>
       )}
 
-      {/* Broadcast Scoreboard & Playback Controls */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col lg:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="min-w-[155px] text-right">
-            <div className="font-bold text-lg text-sky-400">
-              {liveSession.home.club.name} {liveUserSide === 'home' ? '★' : ''}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Sân nhà • {liveSession.home.tactics.formationId}
-            </div>
-            {homeScorers.length > 0 && (
-              <div className="mt-1 text-[11px] text-emerald-300 space-y-0.5">
-                {homeScorers.map((g, i) => (
-                  <div key={i}>
-                    ⚽ {playersById[g.playerId]?.name.split(' ').slice(-1)[0]} {g.minute}&apos;
-                  </div>
-                ))}
+      {/* Broadcast Scoreboard & Playback Controls (Zero-Overflow Mobile Grid + Desktop Row) */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-col lg:flex-row items-center justify-between gap-3 sm:gap-4">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3.5 w-full lg:w-auto">
+          <div className="flex items-center justify-end gap-2 min-w-0">
+            <div className="text-right min-w-0">
+              <div className="font-bold text-xs sm:text-lg text-sky-400 truncate">
+                {liveSession.home.club.name} {liveUserSide === 'home' ? '★' : ''}
               </div>
-            )}
+              <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
+                Nhà • {liveSession.home.tactics.formationId}
+              </div>
+              {homeScorers.length > 0 && (
+                <div className="mt-0.5 text-[10px] sm:text-[11px] text-emerald-300 space-y-0.5">
+                  {homeScorers.map((g, i) => (
+                    <div key={i} className="truncate">
+                      ⚽ {playersById[g.playerId]?.name.split(' ').slice(-1)[0]} {g.minute}&apos;
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <ClubBadge club={liveSession.home.club} size="md" className="sm:w-12 sm:h-12" />
           </div>
-          <ClubBadge club={liveSession.home.club} size="lg" />
 
-          <div className="flex flex-col items-center">
-            <div className="px-5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-2xl font-black tracking-wider">
+          <div className="flex flex-col items-center shrink-0">
+            <div className="px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 text-lg sm:text-2xl font-black tracking-wider whitespace-nowrap">
               {liveSession.homeGoals} <span className="text-slate-600">-</span> {liveSession.awayGoals}
             </div>
-            <span className="mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold text-xs">
+            <span className="mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold text-[11px] sm:text-xs">
               {liveSession.finished ? 'FT 90\'' : `${liveSession.minute}'`}
             </span>
           </div>
 
-          <ClubBadge club={liveSession.away.club} size="lg" />
-          <div className="min-w-[155px]">
-            <div className="font-bold text-lg text-rose-400">
-              {liveSession.away.club.name} {liveUserSide === 'away' ? '★' : ''}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Sân khách • {liveSession.away.tactics.formationId}
-            </div>
-            {awayScorers.length > 0 && (
-              <div className="mt-1 text-[11px] text-emerald-300 space-y-0.5">
-                {awayScorers.map((g, i) => (
-                  <div key={i}>
-                    ⚽ {playersById[g.playerId]?.name.split(' ').slice(-1)[0]} {g.minute}&apos;
-                  </div>
-                ))}
+          <div className="flex items-center gap-2 min-w-0">
+            <ClubBadge club={liveSession.away.club} size="md" className="sm:w-12 sm:h-12" />
+            <div className="min-w-0">
+              <div className="font-bold text-xs sm:text-lg text-rose-400 truncate">
+                {liveSession.away.club.name} {liveUserSide === 'away' ? '★' : ''}
               </div>
-            )}
+              <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
+                Khách • {liveSession.away.tactics.formationId}
+              </div>
+              {awayScorers.length > 0 && (
+                <div className="mt-0.5 text-[10px] sm:text-[11px] text-emerald-300 space-y-0.5">
+                  {awayScorers.map((g, i) => (
+                    <div key={i} className="truncate">
+                      ⚽ {playersById[g.playerId]?.name.split(' ').slice(-1)[0]} {g.minute}&apos;
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2 w-full lg:w-auto">
           <button
             onClick={() => setSoundEnabled(!soundOn)}
             className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
@@ -1343,147 +1347,68 @@ export function MatchDayView() {
             </div>
           </div>
 
-          {/* FULL LIVE COMMENTARY PANEL DIRECTLY UNDERNEATH THE 2D SIMULATION */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageSquareText className="w-4 h-4 text-emerald-400" />
-                <h3 className="font-bold text-sm">Diễn biến & Bình luận trực tiếp</h3>
-                <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px] font-semibold">
-                  {liveSession.events.length} tình huống
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-[11px]">
-                {(
-                  [
-                    ['all', 'Tất cả'],
-                    ['highlights', 'Điểm nhấn'],
-                    ['tactics', 'Chiến thuật'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setCommentaryFilter(key)}
-                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${
-                      commentaryFilter === key
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 text-xs">
-              {filteredEvents.map((ev, idx) => {
-                const badge = getEventBadge(ev.type);
-                const isHomeEv = ev.teamId === liveSession.home.club.id;
-                return (
-                  <div
-                    key={`${ev.minute}-${ev.type}-${idx}`}
-                    className={`p-2.5 rounded-lg border flex items-start gap-2.5 ${
-                      ev.type === 'goal'
-                        ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-100 font-semibold'
-                        : ev.type === 'red' || ev.type === 'injury'
-                        ? 'bg-rose-500/15 border-rose-500/45 text-rose-100 font-semibold'
-                        : ev.type === 'yellow' || ev.type === 'halftime'
-                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-100'
-                        : ev.type === 'save' || ev.type === 'shot' || ev.type === 'block' || ev.type === 'counter'
-                        ? 'bg-slate-950 border-slate-700/80 text-slate-100'
-                        : ev.type === 'shout' || ev.type === 'sub'
-                        ? 'bg-sky-500/10 border-sky-500/35 text-sky-200'
-                        : 'bg-slate-950/65 border-slate-800/80 text-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
-                        isHomeEv ? 'bg-sky-400' : 'bg-rose-400'
-                      }`}
-                      title={isHomeEv ? liveSession.home.club.name : liveSession.away.club.name}
-                    />
-                    <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${badge.cls}`}>
-                      {badge.tag}
-                    </span>
-                    <div className="flex-1 leading-relaxed">
-                      <span>{ev.text}</span>
-                      {ev.xg !== undefined && (
-                        <span className="ml-2 inline-block px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-bold">
-                          xG {ev.xg.toFixed(2)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Mobile 3-Tab Switcher directly below 2D Pitch (Desktop xl: shows everything side-by-side) */}
+          <div className="xl:hidden grid grid-cols-3 gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-xs">
+            {(
+              [
+                ['commentary', 'Bình luận'],
+                ['tactics', 'Chiến thuật & Thay'],
+                ['stats', 'Thống kê & Điểm'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMobileMatchTab(key)}
+                className={`py-2 px-2 rounded-lg font-bold transition cursor-pointer ${
+                  mobileMatchTab === key
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+
+          {/* FULL LIVE COMMENTARY PANEL DIRECTLY UNDERNEATH THE 2D SIMULATION */}
+          <LiveCommentaryCard
+            visibleClassName={mobileMatchTab === 'commentary' ? 'block' : 'hidden xl:block'}
+            totalEventsCount={liveSession.events.length}
+            events={filteredEvents}
+            homeClubId={liveSession.home.club.id}
+            homeClubName={liveSession.home.club.name}
+            awayClubName={liveSession.away.club.name}
+            commentaryFilter={commentaryFilter}
+            onChangeFilter={setCommentaryFilter}
+            getEventBadge={getEventBadge}
+          />
         </div>
 
         {/* RIGHT COLUMN: Visual Stats + Live Tactics/Subs/Shouts + Data Hub Ratings */}
         <div className="xl:col-span-4 space-y-4">
           {/* Visual Match Stats with Home vs Away Bars */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs space-y-3">
-            <h3 className="font-bold text-sm">Thống kê trực tiếp</h3>
-            {[
-              {
-                label: 'Kiểm soát bóng',
-                hVal: `${homePossPct}%`,
-                aVal: `${100 - homePossPct}%`,
-                hNum: homePossPct,
-                aNum: 100 - homePossPct,
-              },
-              {
-                label: 'Bàn thắng kỳ vọng (xG)',
-                hVal: liveSession.homeXg.toFixed(2),
-                aVal: liveSession.awayXg.toFixed(2),
-                hNum: liveSession.homeXg,
-                aNum: liveSession.awayXg,
-              },
-              {
-                label: 'Cú sút (Trúng đích)',
-                hVal: `${liveSession.homeShots} (${liveSession.homeShotsOnTarget})`,
-                aVal: `${liveSession.awayShots} (${liveSession.awayShotsOnTarget})`,
-                hNum: liveSession.homeShots,
-                aNum: liveSession.awayShots,
-              },
-              {
-                label: 'Phạt góc',
-                hVal: `${liveSession.homeCorners}`,
-                aVal: `${liveSession.awayCorners}`,
-                hNum: liveSession.homeCorners,
-                aNum: liveSession.awayCorners,
-              },
-              {
-                label: 'Phạm lỗi',
-                hVal: `${liveSession.homeFouls}`,
-                aVal: `${liveSession.awayFouls}`,
-                hNum: liveSession.homeFouls,
-                aNum: liveSession.awayFouls,
-              },
-            ].map((row) => {
-              const total = row.hNum + row.aNum;
-              const hPct = total > 0 ? Math.round((row.hNum / total) * 100) : 50;
-              return (
-                <div key={row.label} className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sky-400">{row.hVal}</span>
-                    <span className="text-slate-400 text-[11px]">{row.label}</span>
-                    <span className="font-bold text-rose-400">{row.aVal}</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden flex">
-                    <div className="bg-sky-500 transition-all duration-300" style={{ width: `${hPct}%` }} />
-                    <div className="bg-rose-500 transition-all duration-300" style={{ width: `${100 - hPct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <LiveStatsCard
+            visibleClassName={mobileMatchTab === 'stats' ? 'block' : 'hidden xl:block'}
+            homePossPct={homePossPct}
+            homeXg={liveSession.homeXg}
+            awayXg={liveSession.awayXg}
+            homeShots={liveSession.homeShots}
+            homeShotsOnTarget={liveSession.homeShotsOnTarget}
+            awayShots={liveSession.awayShots}
+            awayShotsOnTarget={liveSession.awayShotsOnTarget}
+            homeCorners={liveSession.homeCorners}
+            awayCorners={liveSession.awayCorners}
+            homeFouls={liveSession.homeFouls}
+            awayFouls={liveSession.awayFouls}
+          />
 
           {/* Live Tactical Adjustments + Subs + Shouts */}
-          <div className="bg-slate-900 border border-emerald-500/30 rounded-xl p-4 space-y-4">
+          <div
+            className={`${
+              mobileMatchTab === 'tactics' ? 'block' : 'hidden xl:block'
+            } bg-slate-900 border border-emerald-500/30 rounded-xl p-4 space-y-4`}
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
                 <Sliders className="w-4 h-4" />

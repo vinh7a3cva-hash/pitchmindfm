@@ -21,12 +21,8 @@ import { getTransferWindowState } from '../engine/transferEngine';
 import { buildPressConferencePrompt, getDerbyInfo } from '../engine/rivalryEngine';
 import { playSuccessChime, playUiClick } from '../engine/soundEngine';
 import { ClubBadge, PlayerAvatar } from './MediaBadges';
+import { formatMoney } from '../hooks/useFormatters';
 import type { NewsItem } from '../types/game';
-
-function formatMoney(eur: number): string {
-  if (Math.abs(eur) >= 1_000_000) return `€${(eur / 1_000_000).toFixed(1)}M`;
-  return `€${Math.round(eur / 1000)}K`;
-}
 
 const NEWS_STYLE: Record<NewsItem['category'], { label: string; border: string; badge: string }> = {
   match: { label: 'Trận đấu', border: 'border-l-emerald-500', badge: 'bg-emerald-500/15 text-emerald-300' },
@@ -54,8 +50,11 @@ export function OverviewHub() {
     maxWeeks,
     seasonYear,
     news,
+    tacticsByClub,
     pressConferenceBonus,
     submitPressConference,
+    oppositionInstructions,
+    toggleOppositionInstruction,
     liveSession,
     setActiveTab,
     playCurrentWeek,
@@ -205,6 +204,14 @@ export function OverviewHub() {
   const nextHome = data.nextMatch ? clubsById[data.nextMatch.homeClubId] : null;
   const nextAway = data.nextMatch ? clubsById[data.nextMatch.awayClubId] : null;
   const nextOpp = data.nextMatch ? clubsById[data.nextMatch.oppId] : null;
+  const oppDangerStars = useMemo(() => {
+    if (!nextOpp) return [];
+    return Object.values(playersById)
+      .filter((p) => p.clubId === nextOpp.id && (p.injuredWeeks ?? 0) === 0 && (p.suspendedMatches ?? 0) === 0)
+      .sort((a, b) => b.ca - a.ca)
+      .slice(0, 3);
+  }, [nextOpp, playersById]);
+  const oppPredictedFormation = nextOpp ? tacticsByClub[nextOpp.id]?.formationId ?? '4-3-3 DM Wide' : '4-3-3 DM Wide';
   const nextFixtureKey = data.nextMatch
     ? `w${currentWeek}_${data.nextMatch.homeClubId}_${data.nextMatch.awayClubId}`
     : '';
@@ -307,6 +314,54 @@ export function OverviewHub() {
                   </div>
                 </div>
               </div>
+
+              {/* Pre-Match Opponent Tactical Scout & Opposition Instructions */}
+              {nextOpp && oppDangerStars.length > 0 && !liveSession && (
+                <div className="pt-3 mt-1 border-t border-white/10 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+                    <span className="font-bold text-amber-300">Báo cáo Đối thủ ({nextOpp.name}):</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-200 font-semibold">
+                      Sơ đồ dự kiến: {oppPredictedFormation}
+                    </span>
+                    <span className="text-slate-400">
+                      Ngòi nổ:{' '}
+                      {oppDangerStars.map((s) => `${s.name} (${s.position} ${s.ca})`).join(' • ')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                      Chỉ đạo kèm người:
+                    </span>
+                    {(
+                      [
+                        ['tightMarkStar', `Kèm chặt ${oppDangerStars[0]?.name.split(' ').slice(-1)[0] ?? 'Ngôi sao'}`],
+                        ['triggerPressMidfield', 'Pressing tuyến giữa'],
+                        ['showOntoWeakerFoot', 'Ép chân không thuận'],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = oppositionInstructions[key];
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            playUiClick();
+                            toggleOppositionInstruction(key);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                            active
+                              ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                              : 'bg-slate-950/75 border-slate-700/80 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {active ? '✓ ' : '+ '}
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0">

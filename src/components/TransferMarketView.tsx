@@ -432,11 +432,19 @@ export function TransferMarketView() {
                             </button>
                           )}
                           <button
-                            disabled={windowState === 'closed' || (ffpTransferBanActive && windowState === 'summer')}
+                            disabled={
+                              Boolean(p.clubId) &&
+                              (windowState === 'closed' || (ffpTransferBanActive && windowState === 'summer'))
+                            }
                             onClick={() => openNegotiation(p)}
-                            className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-40 cursor-pointer"
+                            className={`px-2.5 py-1 rounded text-white font-semibold disabled:opacity-40 cursor-pointer ${
+                              !p.clubId
+                                ? 'bg-amber-600 hover:bg-amber-500'
+                                : 'bg-emerald-600 hover:bg-emerald-500'
+                            }`}
+                            title={!p.clubId ? 'Cầu thủ tự do — Ký miễn phí €0 bất cứ lúc nào!' : undefined}
                           >
-                            Đàm phán
+                            {!p.clubId ? 'Ký tự do €0' : 'Đàm phán'}
                           </button>
                         </div>
                       </td>

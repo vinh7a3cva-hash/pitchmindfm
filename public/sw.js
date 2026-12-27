@@ -1,16 +1,16 @@
-const CACHE_NAME = 'pitchmind-fm-v22-20261227';
+const CACHE_NAME = 'pitchmind-fm-v24-20261227';
 const MAX_CACHE_ENTRIES = 90;
 
 const CORE_ASSETS = [
   '/manifest.webmanifest',
-  '/bg-stadium.jpg',
+  '/bg-stadium.webp',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
   '/icons/icon.svg',
   '/data/leagues.json',
   '/data/clubs.json',
-  '/data/players.json',
+  '/data/players.gz',
   '/data/managers.json',
 ];
 

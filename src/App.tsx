@@ -13,7 +13,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
   Play,
   Save,
   ShieldCheck,
@@ -27,7 +26,9 @@ import {
 } from 'lucide-react';
 import { useGameStore, type ActiveTab } from './store/gameStore';
 import type { SaveSlotId } from './store/persistence';
-import { isSoundEnabled, playUiClick, setSoundEnabled, subscribeSoundEnabled } from './engine/soundEngine';
+import { playUiClick } from './engine/soundEngine';
+import { useSoundToggle } from './hooks/useSoundToggle';
+import { formatMoney } from './hooks/useFormatters';
 import { computeStandings } from './engine/seasonEngine';
 import { getTransferWindowState } from './engine/transferEngine';
 import { ClubSelect } from './components/ClubSelect';
@@ -47,12 +48,6 @@ const LeagueTableView = lazy(() => import('./components/LeagueTableView').then((
 const CupsView = lazy(() => import('./components/CupsView').then((m) => ({ default: m.CupsView })));
 const StaffFinanceView = lazy(() => import('./components/StaffFinanceView').then((m) => ({ default: m.StaffFinanceView })));
 const MatchDayView = lazy(() => import('./components/MatchDayView').then((m) => ({ default: m.MatchDayView })));
-const DatabaseEditorView = lazy(() => import('./components/DatabaseEditorView').then((m) => ({ default: m.DatabaseEditorView })));
-
-function formatMoney(eur: number): string {
-  if (Math.abs(eur) >= 1_000_000) return `€${(eur / 1_000_000).toFixed(1)}M`;
-  return `€${Math.round(eur / 1000)}K`;
-}
 
 function TabFallback() {
   return (
@@ -75,7 +70,6 @@ const TAB_TITLES: Record<ActiveTab, string> = {
   cups: 'Cúp C1, C2 Thụy Sĩ & Phòng Truyền thống',
   staff: 'Ban huấn luyện, FFP & Thị trường Việc làm',
   matchday: 'Sân đấu 2D Trực tiếp',
-  editor: 'Trình chỉnh sửa Database',
 };
 
 export function App() {
@@ -115,10 +109,8 @@ export function App() {
   const [clubSelectPreset, setClubSelectPreset] = useState<CareerPresetMode>('all');
   const [preselectClubId, setPreselectClubId] = useState<string | undefined>(undefined);
   const [targetSlotId, setTargetSlotId] = useState<SaveSlotId>('slot_1');
-  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+  const { soundOn, toggleSound } = useSoundToggle();
   const [showCloudModal, setShowCloudModal] = useState(false);
-
-  useEffect(() => subscribeSoundEnabled(setSoundOn), []);
 
   useEffect(() => {
     loadDatabase();
@@ -273,10 +265,6 @@ export function App() {
         { id: 'transfers', label: 'Chuyển nhượng & Scout', icon: ArrowRightLeft, badge: pendingBidCount },
       ],
     },
-    {
-      groupLabel: 'Công cụ',
-      items: [{ id: 'editor', label: 'Chỉnh sửa Database', icon: Pencil }],
-    },
   ];
 
   const clubAccent = userClub.primaryColor ?? '#10b981';
@@ -406,23 +394,23 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen text-slate-100 flex">
+    <div className="min-h-dvh text-slate-100 flex">
       {/* Desktop Collapsible Left FM Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col sticky top-0 h-screen shrink-0 bg-slate-950/74 backdrop-blur-xl border-r border-white/10 transition-all duration-200 z-30 ${
+        className={`hidden lg:flex flex-col sticky top-0 h-dvh shrink-0 bg-slate-950/74 backdrop-blur-xl border-r border-white/10 transition-all duration-200 z-30 ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
         {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile Slide-Over Drawer (Full 12-screen menu for secondary views) */}
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-68 bg-slate-950 border-r border-slate-800 h-full relative">
+          <div className="w-[82vw] max-w-[300px] bg-slate-950/98 backdrop-blur-xl border-r border-slate-800 h-full relative safe-top">
             <button
               onClick={() => setMobileDrawerOpen(false)}
-              className="absolute right-2.5 top-2.5 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-300"
+              className="absolute right-2.5 top-3 z-10 p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"
               aria-label="Đóng menu"
             >
               <X className="w-4 h-4" />
@@ -438,16 +426,19 @@ export function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Top Command Bar */}
-        <header className="sticky top-0 z-20 bg-slate-950/68 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Clean Adaptive Top Command Bar (Compact on Mobile, Full on Desktop) */}
+        <header className="sticky top-0 z-20 safe-top bg-slate-950/78 backdrop-blur-xl border-b border-white/10 px-3 sm:px-6 pb-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               onClick={() => setMobileDrawerOpen(true)}
-              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 cursor-pointer"
-              aria-label="Mở menu"
+              className="lg:hidden p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 cursor-pointer shrink-0"
+              aria-label="Mở menu đầy đủ"
             >
               <Menu className="w-4 h-4" />
             </button>
+            <div className="lg:hidden shrink-0">
+              <ClubBadge club={userClub} size="sm" />
+            </div>
             <button
               onClick={() => setSidebarCollapsed((c) => !c)}
               className="hidden lg:inline-flex p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white cursor-pointer"
@@ -457,26 +448,26 @@ export function App() {
             </button>
 
             <div className="min-w-0">
-              <h1 className="font-bold text-sm sm:text-base text-white truncate">
+              <h1 className="font-bold text-xs sm:text-base text-white truncate">
                 {TAB_TITLES[activeTab]}
               </h1>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="inline-flex items-center gap-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-slate-400 truncate">
+                <span className="inline-flex items-center gap-1 shrink-0">
                   <Calendar className="w-3 h-3 text-sky-400" />
-                  Tuần <strong className="text-slate-200">{Math.min(currentWeek, maxWeeks)}</strong>/{maxWeeks}
+                  T<strong className="text-slate-200">{Math.min(currentWeek, maxWeeks)}</strong>/{maxWeeks}
                 </span>
                 <span>•</span>
-                <span className={windowState === 'closed' ? 'text-slate-500' : 'text-emerald-400 font-semibold'}>
+                <span className={`truncate ${windowState === 'closed' ? 'text-slate-500' : 'text-emerald-400 font-semibold'}`}>
                   {windowState === 'summer'
-                    ? 'Kỳ CN Hè mở'
+                    ? 'CN Hè mở'
                     : windowState === 'winter'
-                    ? 'Kỳ CN Đông mở'
-                    : 'Ngoài kỳ CN'}
+                    ? 'CN Đông mở'
+                    : 'Đóng CN'}
                 </span>
                 {saveStatus && (
                   <>
-                    <span>•</span>
-                    <span className="text-emerald-400 font-bold">{saveStatus}</span>
+                    <span className="hidden sm:inline">•</span>
+                    <span className="hidden sm:inline text-emerald-400 font-bold">{saveStatus}</span>
                   </>
                 )}
               </div>
@@ -484,30 +475,28 @@ export function App() {
           </div>
 
           {/* Right Status + Account Profile + Global Audio Toggle + Primary Matchday CTA */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
             <button
               onClick={() => {
                 playUiClick();
                 setShowCloudModal(true);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-500/40 text-emerald-200 hover:text-white inline-flex items-center gap-1.5 font-semibold cursor-pointer transition"
+              className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-500/40 text-emerald-200 hover:text-white inline-flex items-center gap-1.5 font-semibold cursor-pointer transition"
               title="Tài khoản, Bảng Vàng HLV & Trạng thái Bảo mật"
+              aria-label="Tài khoản và Bảng Vàng HLV"
             >
               {currentAccount.mode === 'cloud' ? (
-                <Cloud className="w-3.5 h-3.5 text-emerald-400" />
+                <Cloud className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-400" />
               ) : (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-400" />
               )}
               <span className="hidden md:inline">@{currentAccount.username}</span>
             </button>
             <button
-              onClick={() => {
-                const next = !soundOn;
-                setSoundEnabled(next);
-                if (next) playUiClick();
-              }}
+              onClick={toggleSound}
               className="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white cursor-pointer transition"
               title={soundOn ? 'Tắt âm thanh sân đấu & UI' : 'Bật âm thanh sân đấu & UI'}
+              aria-label={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
             >
               {soundOn ? (
                 <Volume2 className="w-4 h-4 text-emerald-400" />
@@ -527,21 +516,23 @@ export function App() {
             {seasonOver ? (
               <button
                 onClick={startNextSeason}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg shadow-amber-950/50 transition"
+                className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg shadow-amber-950/50 transition"
               >
-                Tổng kết mùa &amp; Sang mùa {seasonYear + 1} →
+                <span className="sm:hidden">Mùa {seasonYear + 1} →</span>
+                <span className="hidden sm:inline">Tổng kết mùa &amp; Sang mùa {seasonYear + 1} →</span>
               </button>
             ) : liveSession ? (
               <button
                 onClick={() => setActiveTab('matchday')}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-xs cursor-pointer shadow-lg shadow-sky-950/50 transition"
+                className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-xs cursor-pointer shadow-lg shadow-sky-950/50 transition"
               >
-                Quay lại trận đang đá ({liveSession.minute}&apos;)
+                <span className="sm:hidden">Trận ({liveSession.minute}&apos;)</span>
+                <span className="hidden sm:inline">Quay lại trận đang đá ({liveSession.minute}&apos;)</span>
               </button>
             ) : (
               <button
                 onClick={playCurrentWeek}
-                className={`px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg transition ${
+                className={`px-3 sm:px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg transition ${
                   nextMatchInfo?.kind === 'ucl'
                     ? 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-indigo-950/60'
                     : nextMatchInfo?.kind === 'uel'
@@ -551,17 +542,20 @@ export function App() {
                     : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-950/60'
                 }`}
               >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                {nextMatchInfo
-                  ? `${nextMatchInfo.label} (${nextMatchInfo.isHome ? 'Nhà' : 'Khách'} vs ${nextMatchInfo.oppName})`
-                  : `Đá Vòng ${currentWeek}`}
+                <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span className="sm:hidden">{nextMatchInfo ? nextMatchInfo.label : `Vòng ${currentWeek}`}</span>
+                <span className="hidden sm:inline">
+                  {nextMatchInfo
+                    ? `${nextMatchInfo.label} (${nextMatchInfo.isHome ? 'Nhà' : 'Khách'} vs ${nextMatchInfo.oppName})`
+                    : `Đá Vòng ${currentWeek}`}
+                </span>
               </button>
             )}
           </div>
         </header>
 
-        {/* Active View Area */}
-        <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-5">
+        {/* Active View Area (Extra bottom padding on mobile so Fixed Bottom Nav never overlaps content!) */}
+        <main className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 pb-24 lg:pb-6">
           {activeTab === 'overview' && <OverviewHub />}
           <Suspense fallback={<TabFallback />}>
             {activeTab === 'tactics' && <TacticsBoard />}
@@ -574,10 +568,62 @@ export function App() {
             {activeTab === 'cups' && <CupsView />}
             {activeTab === 'staff' && <StaffFinanceView />}
             {activeTab === 'matchday' && <MatchDayView />}
-            {activeTab === 'editor' && <DatabaseEditorView />}
           </Suspense>
         </main>
       </div>
+
+      {/* Native-Style Mobile Bottom Navigation Bar (< lg) */}
+      <nav
+        aria-label="Điều hướng chính trên di động"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/92 backdrop-blur-xl border-t border-white/12 mobile-bottom-nav pt-1.5"
+      >
+        <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+          {(
+            [
+              { id: 'overview' as ActiveTab, label: 'Trang chủ', icon: LayoutDashboard },
+              { id: 'tactics' as ActiveTab, label: 'Chiến thuật', icon: Sliders },
+              { id: 'squad' as ActiveTab, label: 'Đội hình', icon: Users },
+              { id: 'transfers' as ActiveTab, label: 'Chợ CN', icon: ArrowRightLeft, badge: pendingBidCount },
+              liveSession && !liveSession.finished
+                ? { id: 'matchday' as ActiveTab, label: 'Trận 2D', icon: Play, liveDot: true }
+                : { id: 'league' as ActiveTab, label: 'BXH 11', icon: Trophy },
+            ]
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  playUiClick();
+                  setActiveTab(item.id);
+                }}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl min-h-[48px] transition cursor-pointer ${
+                  active
+                    ? 'text-emerald-300 bg-emerald-500/15'
+                    : 'text-slate-400 active:bg-slate-800/70'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className={`w-5 h-5 ${active ? 'text-emerald-400' : ''}`} />
+                  {'liveDot' in item && item.liveDot && (
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  )}
+                  {'badge' in item && item.badge && item.badge > 0 ? (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="text-[10px] font-bold mt-0.5 leading-none truncate max-w-full">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
       {showCloudModal && <CloudSyncModal onClose={() => setShowCloudModal(false)} />}
     </div>
   );

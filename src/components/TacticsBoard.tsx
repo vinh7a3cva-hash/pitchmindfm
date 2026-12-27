@@ -146,29 +146,40 @@ export function TacticsBoard() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2">
             <span className="flex items-center gap-1">
-              <Move className="w-3 h-3 text-emerald-400" />
+              <Move className="w-3 h-3 text-emerald-400 shrink-0" />
               {selectedMoveSlotId
-                ? `Đang chọn ${playersById[tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId)?.playerId ?? '']?.name ?? ''} — bấm ô lưới để di vị trí (${pitchMode.toUpperCase()}) hoặc bấm cầu thủ dự bị để thay vào`
-                : `Kéo thả hoặc bấm cầu thủ để di vị trí tự do ở cả 2 chế độ (${pitchMode === 'ip' ? 'Có bóng IP' : 'Không bóng OOP'})`}
+                ? `Đang chọn ${playersById[tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId)?.playerId ?? '']?.name ?? ''} — chạm ô sáng trên sân để di vị trí (${pitchMode.toUpperCase()}) hoặc chạm cầu thủ khác để đổi`
+                : `Chạm (hoặc kéo thả) cầu thủ để di vị trí tự do ở cả 2 chế độ (${pitchMode === 'ip' ? 'Có bóng IP' : 'Không bóng OOP'})`}
             </span>
             <div className="flex items-center gap-2 shrink-0">
               {pitchMode === 'ip' && hasCustomIp && (
                 <button
                   onClick={resetCustomIpZones}
-                  className="text-sky-400 hover:underline cursor-pointer"
+                  className="px-2 py-1 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold cursor-pointer"
                 >
-                  Reset IP theo Role
+                  Reset IP
                 </button>
               )}
               {selectedMoveSlotId && (
-                <button
-                  onClick={() => setSelectedMoveSlotId(null)}
-                  className="text-amber-400 hover:underline cursor-pointer"
-                >
-                  Hủy chọn
-                </button>
+                <>
+                  <button
+                    onClick={() => {
+                      const sl = tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId);
+                      if (sl && playersById[sl.playerId]) setInspectPlayer(playersById[sl.playerId]);
+                    }}
+                    className="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200 font-semibold cursor-pointer"
+                  >
+                    Hồ sơ
+                  </button>
+                  <button
+                    onClick={() => setSelectedMoveSlotId(null)}
+                    className="px-2 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold cursor-pointer"
+                  >
+                    Bỏ chọn
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -205,10 +216,10 @@ export function TacticsBoard() {
                           setSelectedMoveSlotId(null);
                         }
                       }}
-                      className={`border border-emerald-400/10 transition ${
+                      className={`border transition ${
                         activeTarget
-                          ? 'hover:bg-emerald-400/20 hover:border-emerald-300/60 cursor-pointer'
-                          : ''
+                          ? 'bg-emerald-400/10 border-emerald-300/40 active:bg-emerald-400/35 hover:bg-emerald-400/25 hover:border-emerald-300/70 cursor-pointer'
+                          : 'border-emerald-400/10'
                       }`}
                     />
                   );
@@ -289,7 +300,7 @@ export function TacticsBoard() {
                     title={canMove ? 'Kéo thả hoặc bấm để di vị trí (nhấp đúp xem hồ sơ)' : 'Nhấp đúp xem hồ sơ'}
                   >
                     <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 transition ${
+                      className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 transition ${
                         isSelected
                           ? 'scale-125 ring-4 ring-amber-400/60 bg-amber-400 border-white text-slate-950'
                           : unavailable

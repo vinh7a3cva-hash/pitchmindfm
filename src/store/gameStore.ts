@@ -71,7 +71,12 @@ import {
   syncSlotToCloudIfOnline,
   type AccountProfile,
 } from '../services/accountService';
-import { buildSlotSummary, hydrateMediaFromBaseDb } from './saveHelpers';
+import {
+  buildSlotSummary,
+  hydrateSavePayload,
+  serializeCompactSave,
+  type CompactPlayerDiffContainer,
+} from './saveHelpers';
 import {
   createSignedSaveJson,
   parseAndVerifySaveJson,
@@ -101,8 +106,7 @@ export type ActiveTab =
   | 'league'
   | 'cups'
   | 'staff'
-  | 'matchday'
-  | 'editor';
+  | 'matchday';
 
 interface SavedCareerPayload {
   userClubId: string;
@@ -163,6 +167,7 @@ interface GameStore {
   leagues: League[];
   clubsById: Record<string, Club>;
   playersById: Record<string, Player>;
+  basePlayersById: Record<string, Player>;
   managersById: Record<string, Manager>;
 
   // Career state
@@ -210,6 +215,14 @@ interface GameStore {
 
   // Live Match Session (User's interactive 2D match)
   pressConferenceBonus: PressConferenceBonus | null;
+  oppositionInstructions: {
+    tightMarkStar: boolean;
+    triggerPressMidfield: boolean;
+    showOntoWeakerFoot: boolean;
+  };
+  toggleOppositionInstruction: (
+    key: 'tightMarkStar' | 'triggerPressMidfield' | 'showOntoWeakerFoot'
+  ) => void;
   liveSession: LiveMatchSession | null;
   liveUserSide: 'home' | 'away' | null;
   liveMatchContext: {
@@ -317,6 +330,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   leagues: [],
   clubsById: {},
   playersById: {},
+  basePlayersById: {},
   managersById: {},
 
   userClubId: null,
@@ -372,6 +386,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
   seasonRevenueEur: 0,
   seasonExpenseEur: 0,
   pressConferenceBonus: null,
+  oppositionInstructions: {
+    tightMarkStar: false,
+    triggerPressMidfield: false,
+    showOntoWeakerFoot: false,
+  },
+  toggleOppositionInstruction: (key) =>
+    set((s) => ({
+      oppositionInstructions: {
+        ...s.oppositionInstructions,
+        [key]: !s.oppositionInstructions[key],
+      },
+    })),
   liveSession: null,
   liveUserSide: null,
   liveMatchContext: null,
@@ -382,13 +408,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const [leaguesRes, clubsRes, playersRes, managersRes, sessionInfo] = await Promise.all([
       fetch('/data/leagues.json'),
       fetch('/data/clubs.json'),
-      fetch('/data/players.json'),
+      fetch('/data/players.gz'),
       fetch('/data/managers.json'),
       restoreAccountSession().catch(() => ({ backendOnline: false, account: null })),
     ]);
     const leagues: League[] = await leaguesRes.json();
     const clubs: Club[] = await clubsRes.json();
-    const players: Player[] = await playersRes.json();
+    const playersBuf = await playersRes.arrayBuffer();
+    const playersBytes = new Uint8Array(playersBuf);
+    let players: Player[];
+    if (
+      playersBytes.length >= 2 &&
+      playersBytes[0] === 0x1f &&
+      playersBytes[1] === 0x8b &&
+      typeof DecompressionStream !== 'undefined'
+    ) {
+      const decompressed = new Blob([playersBytes])
+        .stream()
+        .pipeThrough(new DecompressionStream('gzip'));
+      players = JSON.parse(await new Response(decompressed).text()) as Player[];
+    } else {
+      players = JSON.parse(new TextDecoder('utf-8').decode(playersBytes)) as Player[];
+    }
     const managers: Manager[] = await managersRes.json();
 
     const clubsById: Record<string, Club> = {};
@@ -423,6 +464,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       leagues,
       clubsById,
       playersById,
+      basePlayersById: playersById,
       managersById,
     });
 
@@ -445,6 +487,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     ]);
 
     const mergedMap = new Map<SaveSlotId, SaveSlotSummary>();
+    const cloudBySlot = new Map(cloudList.map((c) => [c.slotId, c]));
+
     for (const { slotId, data } of localRaw) {
       mergedMap.set(slotId, buildSlotSummary(slotId, data, clubsById, data.savedAt));
     }
@@ -463,6 +507,26 @@ export const useGameStore = create<GameStore>((set, get) => ({
         });
       } else {
         mergedMap.set(cl.slotId, { ...existing, syncedCloud: true });
+      }
+    }
+
+    // Auto-push local unsynced saves to Cloud (compacted to < 400KB) so cross-browser logins stay in sync!
+    if (currentAccount.mode === 'cloud' && localRaw.length > 0) {
+      const basePlayers = get().basePlayersById;
+      for (const { slotId, data } of localRaw) {
+        const cloudSlot = cloudBySlot.get(slotId);
+        const localSavedAt = data.savedAt ?? 0;
+        if (!cloudSlot || localSavedAt > cloudSlot.savedAt + 2000) {
+          const compactPayload =
+            (data as unknown as CompactPlayerDiffContainer).formatVersion === 2
+              ? data
+              : serializeCompactSave(data, basePlayers);
+          const ok = await syncSlotToCloudIfOnline(currentAccount, slotId, compactPayload).catch(() => false);
+          if (ok) {
+            const cur = mergedMap.get(slotId);
+            if (cur) mergedMap.set(slotId, { ...cur, syncedCloud: true });
+          }
+        }
       }
     }
 
@@ -750,8 +814,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       seasonRevenueEur: s.seasonRevenueEur,
       seasonExpenseEur: s.seasonExpenseEur,
     };
-    await saveCareerToIndexedDb(payload, slotId, s.currentAccount?.userId);
-    const cloudSynced = await syncSlotToCloudIfOnline(s.currentAccount, slotId, payload).catch(() => false);
+    const compactPayload = serializeCompactSave(payload, s.basePlayersById);
+    await saveCareerToIndexedDb(compactPayload, slotId, s.currentAccount?.userId);
+    const cloudSynced = await syncSlotToCloudIfOnline(s.currentAccount, slotId, compactPayload).catch(() => false);
     const updatedSummary: SaveSlotSummary = {
       ...buildSlotSummary(slotId, payload, s.clubsById, Date.now()),
       syncedCloud: cloudSynced,
@@ -778,12 +843,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   loadSavedGame: async (overrideSlotId) => {
-    const { currentAccount, clubsById: baseClubs, playersById: basePlayers, leagues } = get();
+    const { currentAccount, clubsById: baseClubs, basePlayersById: basePlayers, leagues } = get();
     const slotId = overrideSlotId ?? get().activeSlotId ?? 'slot_1';
-    let saved = await loadCareerFromIndexedDb<SavedCareerPayload & { savedAt?: number }>(
-      slotId,
-      currentAccount?.userId
-    );
+    let saved = await loadCareerFromIndexedDb<
+      (SavedCareerPayload & CompactPlayerDiffContainer & { savedAt?: number })
+    >(slotId, currentAccount?.userId);
     // If logged into Cloud account, check if Cloud has a fresher or missing-local copy!
     if (currentAccount?.mode === 'cloud') {
       const slotMeta = get().saveSlots.find((sl) => sl.slotId === slotId);
@@ -792,7 +856,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const cloudPayload = (await fetchSlotFromCloudIfOnline(
           currentAccount,
           slotId
-        )) as SavedCareerPayload | null;
+        )) as (SavedCareerPayload & CompactPlayerDiffContainer) | null;
         if (cloudPayload && cloudPayload.userClubId) {
           saved = cloudPayload;
           await saveCareerToIndexedDb(cloudPayload, slotId, currentAccount.userId);
@@ -800,9 +864,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
     }
     if (!saved) return false;
-    const { clubsById: mergedClubs, playersById: mergedPlayers } = hydrateMediaFromBaseDb(
-      saved.clubsById,
-      saved.playersById,
+    const { clubsById: mergedClubs, playersById: mergedPlayers } = hydrateSavePayload(
+      saved,
       baseClubs,
       basePlayers
     );
@@ -895,11 +958,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       window.setTimeout(() => set({ saveStatus: null }), 4500);
       return { ok: false, message: verified.error ?? 'File Save không hợp lệ!' };
     }
-    const parsed = verified.payload;
-    const { clubsById: baseClubs, playersById: basePlayers, leagues } = get();
-    const { clubsById: mergedClubs, playersById: mergedPlayers } = hydrateMediaFromBaseDb(
-      parsed.clubsById,
-      parsed.playersById,
+    const parsed = verified.payload as SavedCareerPayload & CompactPlayerDiffContainer;
+    const { clubsById: baseClubs, basePlayersById: basePlayers, leagues } = get();
+    const { clubsById: mergedClubs, playersById: mergedPlayers } = hydrateSavePayload(
+      parsed,
       baseClubs,
       basePlayers
     );
@@ -2035,7 +2097,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       curOpp?.styleId ?? 'gegenpress'
     );
 
-    const { tacticalFamiliarity, managerSupport, pointsDeductions, pressConferenceBonus } = get();
+    const { tacticalFamiliarity, managerSupport, pointsDeductions, pressConferenceBonus, oppositionInstructions } = get();
     const avgFam =
       (tacticalFamiliarity.positionRoleDuty +
         tacticalFamiliarity.mentality +
@@ -2058,10 +2120,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
     matchContext.derbyInfo = derbyInfo;
 
     const pressValid = pressConferenceBonus && pressConferenceBonus.week === currentWeek ? pressConferenceBonus : null;
+    const oppInstrCount =
+      (oppositionInstructions.tightMarkStar ? 1 : 0) +
+      (oppositionInstructions.triggerPressMidfield ? 1 : 0) +
+      (oppositionInstructions.showOntoWeakerFoot ? 1 : 0);
+    const oppInstrUserBoost =
+      (oppositionInstructions.triggerPressMidfield ? 0.45 : 0) +
+      (oppositionInstructions.showOntoWeakerFoot ? 0.35 : 0);
+    const oppInstrDebuff = oppositionInstructions.tightMarkStar ? -0.65 : 0;
+    const oppInstrFoulMod = oppInstrCount >= 2 ? 1.12 : oppInstrCount === 1 ? 1.05 : 1.0;
+
     const userBonus = Number(
-      (((avgFam - 55) * 0.06) + ((managerSupport - 65) * 0.04) + (pressValid?.userBonusDelta ?? 0)).toFixed(2)
+      (
+        (avgFam - 55) * 0.06 +
+        (managerSupport - 65) * 0.04 +
+        (pressValid?.userBonusDelta ?? 0) +
+        oppInstrUserBoost
+      ).toFixed(2)
     );
-    const oppBonus = Number((pressValid?.oppBonusDelta ?? 0).toFixed(2));
+    const oppBonus = Number(((pressValid?.oppBonusDelta ?? 0) + oppInstrDebuff).toFixed(2));
     const userIsHome = homeClubId === userClubId;
 
     const session = createLiveMatchSession(
@@ -2075,7 +2152,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       userIsHome ? oppBonus : userBonus,
       {
         derbyInfo,
-        foulBoost: pressValid?.foulBoost ?? 1.0,
+        foulBoost: Number(((pressValid?.foulBoost ?? 1.0) * oppInstrFoulMod).toFixed(2)),
       }
     );
 
