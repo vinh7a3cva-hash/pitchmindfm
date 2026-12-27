@@ -16,14 +16,28 @@ export type TacticsSlice = Pick<
   | 'toggleOppositionInstruction'
 >;
 
+let autoSaveTimer: number | null = null;
+function scheduleTacticsAutoSave(get: () => GameStore) {
+  if (typeof window === 'undefined') return;
+  if (autoSaveTimer !== null) window.clearTimeout(autoSaveTimer);
+  autoSaveTimer = window.setTimeout(() => {
+    autoSaveTimer = null;
+    if (get().userClubId) {
+      void get().saveGame();
+    }
+  }, 850);
+}
+
 export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
-  toggleOppositionInstruction: (key) =>
+  toggleOppositionInstruction: (key) => {
     set((s) => ({
       oppositionInstructions: {
         ...s.oppositionInstructions,
         [key]: !s.oppositionInstructions[key],
       },
-    })),
+    }));
+    scheduleTacticsAutoSave(get);
+  },
   setFormation: (formationId) => {
     const { userClubId, playersById, tacticsByClub, tacticalFamiliarity } = get();
     if (!userClubId) return;
@@ -41,6 +55,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
         marking: Math.max(40, tacticalFamiliarity.marking - 6),
       },
     });
+    scheduleTacticsAutoSave(get);
   },
 
   applyStylePreset: (styleId) => {
@@ -64,12 +79,14 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
         tempo: Math.max(35, tacticalFamiliarity.tempo - 8),
       },
     });
+    scheduleTacticsAutoSave(get);
   },
 
   updateTactics: (tactics) => {
     const { userClubId, tacticsByClub } = get();
     if (!userClubId) return;
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: tactics } });
+    scheduleTacticsAutoSave(get);
   },
 
   swapStarterPlayer: (slotId, newPlayerId) => {
@@ -94,6 +111,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
       ].slice(0, 7);
     }
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+    scheduleTacticsAutoSave(get);
   },
 
   moveStarterSlotZone: (slotId, targetZone, mode = 'oop') => {
@@ -108,6 +126,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
     if (mode === 'ip') {
       slot.customIpZone = { lane: targetZone.lane, tier: targetZone.tier };
       set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+      scheduleTacticsAutoSave(get);
       return;
     }
 
@@ -124,6 +143,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
       slot.playerId = occupant.playerId;
       occupant.playerId = tmp;
       set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+      scheduleTacticsAutoSave(get);
       return;
     }
 
@@ -158,6 +178,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
     }
     cur.formationId = 'Custom';
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+    scheduleTacticsAutoSave(get);
   },
 
   resetCustomIpZones: () => {
@@ -166,6 +187,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
     const cur = structuredClone(tacticsByClub[userClubId]);
     for (const s of cur.startingXI) delete s.customIpZone;
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+    scheduleTacticsAutoSave(get);
   },
 
   updateSetPieces: (config) => {
@@ -177,6 +199,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
         [userClubId]: { ...tacticsByClub[userClubId], setPieces: config },
       },
     });
+    scheduleTacticsAutoSave(get);
   },
 
   toggleSubPlayer: (playerId) => {
@@ -190,6 +213,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
       cur.substitutes.push(playerId);
     }
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });
+    scheduleTacticsAutoSave(get);
   },
 
   autoPickUserLineup: () => {
@@ -204,6 +228,7 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
     );
     if (cur) next.instructions = structuredClone(cur.instructions);
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: next } });
+    scheduleTacticsAutoSave(get);
   },
 
 });
