@@ -1,0 +1,317 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+
+import {
+  createSignedSaveJson,
+  parseAndVerifySaveJson,
+  sanitizeHexColor,
+  sanitizeImageUrl,
+  sanitizeNumber,
+  sanitizeText,
+  stripUnsafeKeys,
+} from '../src/security/saveSecurity.ts';
+import {
+  hashPassword,
+  resolveSafeSavePath,
+  sha256Hex,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
+} from '../server/security.mjs';
+import { createAppServer } from '../server/index.mjs';
+import { createSupabaseStorage } from '../server/storage.mjs';
+
+test('Client Security: blocks Prototype Pollution, XSS URLs, and CSS Color Injection', () => {
+  const malicious = JSON.parse('{"name":"Safe","__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"x":1}}}}');
+  const clean = stripUnsafeKeys(malicious);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  assert.equal(Object.prototype.hasOwnProperty.call(clean, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(clean.nested, 'constructor'), false);
+
+  // Strict URL sanitizer
+  assert.equal(sanitizeImageUrl('javascript:alert(1)'), undefined);
+  assert.equal(sanitizeImageUrl('data:text/html,<script>alert(1)</script>'), undefined);
+  assert.equal(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), undefined);
+  assert.equal(sanitizeImageUrl('//evil.example.com/steal.png'), undefined);
+  assert.equal(sanitizeImageUrl('http://insecure.example.com/a.png'), undefined);
+  assert.equal(sanitizeImageUrl('/icons/icon.svg'), '/icons/icon.svg');
+  assert.equal(
+    sanitizeImageUrl('https://cdn.sofifa.net/players/231/747/26_120.png'),
+    'https://cdn.sofifa.net/players/231/747/26_120.png'
+  );
+
+  // Strict Hex color & text/number sanitizers
+  assert.equal(sanitizeHexColor('#10b981'), '#10b981');
+  assert.equal(sanitizeHexColor('red; background-image: url(evil)'), '#059669');
+  assert.equal(sanitizeText('<script>HLV</script>\u0000', 20), 'scriptHLV/script');
+  assert.equal(sanitizeNumber(Infinity, 1, 99, 50), 50);
+  assert.equal(sanitizeNumber(999, 1, 99, 50), 99);
+});
+
+test('Client Security: SHA-256 Signed Save detects tampering immediately', async () => {
+  const payload = {
+    userClubId: 'club_rm',
+    activeLeagueId: 'lg_laliga_ea_sports',
+    seasonYear: 2026,
+    currentWeek: 5,
+    maxWeeks: 38,
+    managerName: 'HLV Minh',
+    clubsById: { club_rm: { id: 'club_rm', name: 'Real Madrid', transferBudgetEur: 120_000_000 } },
+    playersById: { p1: { id: 'p1', name: 'Kylian Mbappé' } },
+  };
+
+  const signedJson = await createSignedSaveJson(payload);
+  const validRes = await parseAndVerifySaveJson(signedJson);
+  assert.equal(validRes.ok, true);
+  assert.equal(validRes.integrityVerified, true);
+
+  // Tamper with transfer budget inside the signed JSON!
+  const tamperedJson = signedJson.replace('120000000', '999999999');
+  const tamperRes = await parseAndVerifySaveJson(tamperedJson);
+  assert.equal(tamperRes.ok, false);
+  assert.equal(tamperRes.integrityVerified, false);
+  assert.ok(tamperRes.error?.includes('SHA-256'));
+});
+
+test('Server Crypto: PBKDF2-SHA512 password, HMAC-SHA256 tokens & Path Traversal block', () => {
+  const hash = hashPassword('SuperStrongPass!2026');
+  assert.equal(verifyPassword('SuperStrongPass!2026', hash), true);
+  assert.equal(verifyPassword('WrongPass!2026', hash), false);
+
+  const secret = 'test-secret-key-at-least-32-characters-long-12345';
+  const token = signSessionToken(
+    { userId: 'u-123', username: 'coach', csrf: 'abc', exp: Date.now() + 60_000 },
+    secret
+  );
+  const verified = verifySessionToken(token, secret);
+  assert.ok(verified);
+  assert.equal(verified.username, 'coach');
+
+  // Forged signature rejected
+  assert.equal(verifySessionToken(`${token}tampered`, secret), null);
+  assert.equal(verifySessionToken(token, 'different-secret-key-at-least-32-chars!!'), null);
+
+  // Path traversal blocked
+  assert.throws(() => resolveSafeSavePath('/tmp/data', '../../../etc', 'slot_1'));
+  assert.throws(() => resolveSafeSavePath('/tmp/data', '12345678-aaaa', '../evil'));
+});
+
+test('Backend API Integration: Auth, Security Headers, CSRF, Fetch Metadata, Cloud Save, Anti-Cheat & Rate Limit', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pitchmind-sec-test-'));
+  const server = await createAppServer({
+    dataDir: tmpDir,
+    isSecureCookie: false,
+    authMaxRequests: 4, // low cap to verify 429 rate limiting quickly
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // 1. Health & Security Headers
+    const healthRes = await fetch(`${base}/api/health`);
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(healthRes.headers.get('cache-control'), 'no-store');
+    assert.ok(healthRes.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));
+
+    // 2. Fetch Metadata blocks malicious cross-site requests BEFORE auth
+    const evilCrossSite = await fetch(`${base}/api/saves`, {
+      headers: {
+        'Sec-Fetch-Site': 'cross-site',
+        Origin: 'https://evil-attacker.example',
+      },
+    });
+    assert.equal(evilCrossSite.status, 403);
+
+    // 3. Register Manager Account -> HttpOnly Cookie + CSRF Token
+    const regRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'coach_vinh', password: 'StrongPassword2026!' }),
+    });
+    assert.equal(regRes.status, 201);
+    const setCookie = regRes.headers.get('set-cookie') ?? '';
+    assert.ok(setCookie.includes('HttpOnly'));
+    assert.ok(setCookie.includes('SameSite=Lax'));
+    const cookiePair = setCookie.split(';')[0];
+    const regJson = (await regRes.json()) as { csrfToken: string; user: { username: string } };
+    assert.equal(regJson.user.username, 'coach_vinh');
+    assert.ok(regJson.csrfToken.length >= 32);
+
+    // 4. CSRF Protection blocks PUT without X-CSRF-Token
+    const samplePayload = {
+      userClubId: 'club_1',
+      seasonYear: 2026,
+      currentWeek: 3,
+      managerName: 'Coach Vinh',
+      clubsById: { club_1: { id: 'club_1', name: 'Arsenal' } },
+      playersById: { p1: { id: 'p1', name: 'Saka' } },
+    };
+    const noCsrfRes = await fetch(`${base}/api/saves/slot_1`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookiePair },
+      body: JSON.stringify({ payload: samplePayload }),
+    });
+    assert.equal(noCsrfRes.status, 403);
+
+    // 5. Upload Cloud Save WITH CSRF + SHA-256 verification
+    const clientHash = sha256Hex(JSON.stringify(samplePayload));
+    const putOk = await fetch(`${base}/api/saves/slot_1`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-CSRF-Token': regJson.csrfToken,
+      },
+      body: JSON.stringify({ payload: samplePayload, clientHash }),
+    });
+    assert.equal(putOk.status, 200);
+
+    // Tampered hash rejected
+    const putBadHash = await fetch(`${base}/api/saves/slot_1`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-CSRF-Token': regJson.csrfToken,
+      },
+      body: JSON.stringify({ payload: samplePayload, clientHash: '0'.repeat(64) }),
+    });
+    assert.equal(putBadHash.status, 400);
+
+    // Download Cloud Save back
+    const getSave = await fetch(`${base}/api/saves/slot_1`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(getSave.status, 200);
+    const saveJson = (await getSave.json()) as { hash: string; summary: { clubName: string } };
+    assert.equal(saveJson.hash, clientHash);
+    assert.equal(saveJson.summary.clubName, 'Arsenal');
+
+    // 6. Anti-Cheat Leaderboard blocks impossible reputation (999)
+    const cheatRes = await fetch(`${base}/api/leaderboard`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-CSRF-Token': regJson.csrfToken,
+      },
+      body: JSON.stringify({
+        managerName: 'Hacker',
+        clubName: 'Arsenal',
+        seasonYear: 2026,
+        trophiesCount: 1,
+        managerReputation: 999,
+      }),
+    });
+    assert.equal(cheatRes.status, 400);
+
+    const legitLb = await fetch(`${base}/api/leaderboard`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-CSRF-Token': regJson.csrfToken,
+      },
+      body: JSON.stringify({
+        managerName: 'Coach Vinh',
+        clubName: 'Arsenal',
+        seasonYear: 2027,
+        trophiesCount: 2,
+        managerReputation: 91,
+      }),
+    });
+    assert.equal(legitLb.status, 200);
+
+    // 7. Brute-force Login Rate Limiting -> 429 Too Many Requests
+    let got429 = false;
+    for (let i = 0; i < 6; i++) {
+      const r = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'coach_vinh', password: 'wrongpassword' }),
+      });
+      if (r.status === 429) {
+        got429 = true;
+        assert.ok(Number(r.headers.get('retry-after')) >= 1);
+        break;
+      }
+    }
+    assert.equal(got429, true, 'Login brute force should trigger 429 rate limit');
+
+    // 8. Logout emits Clear-Site-Data header
+    const logoutRes = await fetch(`${base}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(logoutRes.status, 200);
+    assert.ok(logoutRes.headers.get('clear-site-data')?.includes('"cookies"'));
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Supabase Storage Adapter sends authenticated REST queries and maps rows cleanly', async () => {
+  const calls: { url: string; method: string; headers: Record<string, string>; body?: string }[] = [];
+  const fakeFetch = async (url: string, init: RequestInit = {}) => {
+    calls.push({
+      url,
+      method: init.method ?? 'GET',
+      headers: (init.headers ?? {}) as Record<string, string>,
+      body: typeof init.body === 'string' ? init.body : undefined,
+    });
+    if (url.includes('/rest/v1/pm_users?')) {
+      return new Response(
+        JSON.stringify([
+          {
+            user_id: 'u-sb-1',
+            username: 'CoachSB',
+            password_hash: 'pbkdf2$120000$aa$bb',
+            created_at: 1700000000000,
+          },
+        ]),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/rest/v1/pm_saves?') && (init.method ?? 'GET') === 'GET') {
+      return new Response(
+        JSON.stringify([
+          {
+            slot_id: 'slot_1',
+            hash: 'abc123',
+            summary: { clubId: 'c1', clubName: 'Real Madrid', managerName: 'CoachSB', seasonYear: 2026, currentWeek: 4, savedAt: 1700000001000 },
+          },
+        ]),
+        { status: 200 }
+      );
+    }
+    return new Response('', { status: 201 });
+  };
+
+  const sb = createSupabaseStorage('https://demo.supabase.co', 'secret_service_role_key', fakeFetch);
+  assert.equal(sb.mode, 'supabase');
+
+  const user = await sb.getUserByLowerUsername('coachsb');
+  assert.ok(user);
+  assert.equal(user.userId, 'u-sb-1');
+  assert.equal(calls[0].headers.Authorization, 'Bearer secret_service_role_key');
+
+  await sb.putUserSave('u-sb-1', 'slot_1', {
+    hash: 'abc123',
+    summary: { clubName: 'Real Madrid' },
+    payload: { userClubId: 'c1' },
+  });
+  assert.ok(calls[1].url.includes('on_conflict=user_id,slot_id'));
+
+  const saves = await sb.listUserSaves('u-sb-1');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].clubName, 'Real Madrid');
+});
