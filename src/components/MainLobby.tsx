@@ -148,24 +148,24 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
                 playUiClick();
                 onOpenMusic();
               }}
-              className="px-3 py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900/85 border border-indigo-500/45 text-indigo-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-              title="Mở danh sách 53 bài nhạc nền eFootball 26 & 27"
+              className="p-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900/85 border border-indigo-500/45 text-indigo-200 hover:text-white cursor-pointer transition"
+              title="Mở trình phát nhạc nền"
+              aria-label="Mở trình phát nhạc nền"
             >
-              <Music className="w-3.5 h-3.5 text-indigo-300" />
-              <span>Nhạc eF26/27</span>
+              <Music className="w-4 h-4 text-indigo-300" />
             </button>
           )}
           <button
             onClick={toggleSound}
-            className="px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+            className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 text-slate-200 cursor-pointer transition"
             title={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh sân đấu'}
+            aria-label={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
           >
             {soundOn ? (
-              <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+              <Volume2 className="w-4 h-4 text-emerald-400" />
             ) : (
-              <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+              <VolumeX className="w-4 h-4 text-slate-500" />
             )}
-            <span className="hidden sm:inline">{soundOn ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}</span>
           </button>
 
           {currentAccount && (

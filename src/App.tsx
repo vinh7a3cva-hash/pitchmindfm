@@ -508,12 +508,11 @@ export function App() {
                 playUiClick();
                 setShowMusicDrawer(true);
               }}
-              className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-indigo-950/75 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 hover:text-white inline-flex items-center gap-1.5 font-semibold cursor-pointer transition"
-              title="Nhạc nền eFootball 26 & 27 (53 bài + Spotify)"
+              className="p-2 rounded-xl bg-indigo-950/75 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 hover:text-white cursor-pointer transition"
+              title="Mở trình phát nhạc nền"
               aria-label="Mở trình phát nhạc nền"
             >
-              <Music className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-indigo-300" />
-              <span className="hidden xl:inline">Nhạc eF26/27</span>
+              <Music className="w-4 h-4 text-indigo-300" />
             </button>
             <button
               onClick={toggleSound}
