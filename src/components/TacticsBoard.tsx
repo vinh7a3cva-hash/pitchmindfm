@@ -321,6 +321,22 @@ export function TacticsBoard() {
                       <div className="text-emerald-400 font-medium">
                         {slot.roleId} ({slot.duty[0].toUpperCase()})
                       </div>
+                      {(() => {
+                        const stam = Math.round(p?.stamina ?? 100);
+                        return (
+                          <div
+                            className="mt-0.5 w-full h-1 rounded-full bg-slate-800 overflow-hidden"
+                            title={`Thể lực: ${stam}%`}
+                          >
+                            <div
+                              className={`h-full ${
+                                stam >= 80 ? 'bg-emerald-400' : stam >= 60 ? 'bg-amber-400' : 'bg-rose-500'
+                              }`}
+                              style={{ width: `${stam}%` }}
+                            />
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -603,6 +619,7 @@ export function TacticsBoard() {
                   <tr className="text-slate-400 border-b border-slate-800 text-left">
                     <th className="py-2 pr-2">Vị trí</th>
                     <th className="py-2 pr-2">Cầu thủ (Đổi trực tiếp)</th>
+                    <th className="py-2 pr-2">Thể lực</th>
                     <th className="py-2 pr-2">Fit</th>
                     <th className="py-2 pr-2">Role</th>
                     <th className="py-2">Duty</th>
@@ -611,6 +628,7 @@ export function TacticsBoard() {
                 <tbody className="divide-y divide-slate-800/60">
                   {tactics.startingXI.map((slot) => {
                     const p = playersById[slot.playerId];
+                    const stam = Math.round(p?.stamina ?? 100);
                     const fitPct = p ? Math.round(getPositionFit(p, slot.positionGroup) * 100) : 0;
                     const matchingRoles = Object.values(ROLES).filter(
                       (r) => r.group === slot.positionGroup
@@ -627,6 +645,7 @@ export function TacticsBoard() {
                           >
                             {clubSquad.map((cand) => {
                               const cFit = Math.round(getPositionFit(cand, slot.positionGroup) * 100);
+                              const cStam = Math.round(cand.stamina ?? 100);
                               const tag =
                                 cand.id === slot.playerId
                                   ? ''
@@ -639,11 +658,30 @@ export function TacticsBoard() {
                               const inj = (cand.injuredWeeks ?? 0) > 0 ? ' 🏥' : '';
                               return (
                                 <option key={cand.id} value={cand.id}>
-                                  {cand.name} ({cand.position}, CA {cand.ca}, Fit {cFit}%){tag}{ban}{inj}
+                                  {cand.name} ({cand.position}, CA {cand.ca}, TL {cStam}%, Fit {cFit}%){tag}{ban}{inj}
                                 </option>
                               );
                             })}
                           </select>
+                        </td>
+                        <td className="py-1.5 pr-2 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-11 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div
+                                className={`h-full ${
+                                  stam >= 80 ? 'bg-emerald-500' : stam >= 60 ? 'bg-amber-400' : 'bg-rose-500'
+                                }`}
+                                style={{ width: `${stam}%` }}
+                              />
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold ${
+                                stam >= 80 ? 'text-emerald-400' : stam >= 60 ? 'text-amber-300' : 'text-rose-400'
+                              }`}
+                            >
+                              {stam}%
+                            </span>
+                          </div>
                         </td>
                         <td className="py-1.5 pr-2">
                           <span
@@ -703,6 +741,7 @@ export function TacticsBoard() {
             <div className="flex flex-wrap gap-1.5 text-xs">
               {nonStarters.map((p) => {
                 const isSub = tactics.substitutes.includes(p.id);
+                const stam = Math.round(p.stamina ?? 100);
                 return (
                   <button
                     key={p.id}
@@ -714,7 +753,7 @@ export function TacticsBoard() {
                         toggleSubPlayer(p.id);
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg border transition cursor-pointer inline-flex items-center gap-1.5 ${
                       selectedMoveSlotId
                         ? 'bg-amber-500/15 border-amber-500/50 text-amber-100 hover:bg-emerald-600/30 hover:border-emerald-400'
                         : isSub
@@ -722,8 +761,27 @@ export function TacticsBoard() {
                         : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
                     }`}
                   >
-                    <span className="text-emerald-400 mr-1">{p.position}</span>
-                    {p.name} ({p.ca})
+                    <span className="text-emerald-400">{p.position}</span>
+                    <span>
+                      {p.name} ({p.ca})
+                    </span>
+                    <span className="inline-flex items-center gap-1 ml-0.5">
+                      <span className="w-7 h-1.5 rounded-full bg-slate-800 overflow-hidden inline-block">
+                        <span
+                          className={`block h-full ${
+                            stam >= 80 ? 'bg-emerald-500' : stam >= 60 ? 'bg-amber-400' : 'bg-rose-500'
+                          }`}
+                          style={{ width: `${stam}%` }}
+                        />
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold ${
+                          stam >= 80 ? 'text-emerald-400' : stam >= 60 ? 'text-amber-300' : 'text-rose-400'
+                        }`}
+                      >
+                        {stam}%
+                      </span>
+                    </span>
                   </button>
                 );
               })}
