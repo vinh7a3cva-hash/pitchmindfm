@@ -399,12 +399,23 @@ export async function createAppServer(options = {}) {
       sendJson(res, 404, { error: 'Endpoint không tồn tại.' });
     } catch (err) {
       const code = err?.statusCode ?? 500;
-      const msg =
+      if (code >= 500) {
+        console.error('[PitchMind API 500]', pathname, err?.message ?? err);
+      }
+      const errMsgStr = String(err?.message ?? '');
+      let msg =
         code === 413
           ? 'Dữ liệu gửi lên vượt quá dung lượng cho phép.'
           : code === 400
           ? 'Dữ liệu JSON không hợp lệ.'
           : 'Lỗi máy chủ nội bộ.';
+      if (code === 500 && errMsgStr.includes('SUPABASE_HTTP_404')) {
+        msg = 'Chưa tạo bảng dữ liệu trên Supabase (hãy chạy file server/supabase_schema.sql trong SQL Editor).';
+      } else if (code === 500 && errMsgStr.includes('SUPABASE_HTTP_401')) {
+        msg = 'Sai khóa SUPABASE_SERVICE_ROLE_KEY trên Render (hãy kiểm tra lại khóa service_role / sb_secret).';
+      } else if (code === 500 && errMsgStr.includes('SUPABASE_HTTP_403')) {
+        msg = 'Khóa Supabase không có quyền ghi (hãy dùng service_role hoặc sb_secret, không dùng anon key).';
+      }
       sendJson(res, code, { error: msg });
     }
   });

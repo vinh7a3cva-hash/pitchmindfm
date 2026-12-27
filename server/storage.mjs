@@ -91,22 +91,29 @@ function createLocalDiskStorage(dataDir) {
  * Uses SUPABASE_SERVICE_ROLE_KEY strictly server-side with RLS enabled on all tables.
  */
 export function createSupabaseStorage(supabaseUrl, serviceKey, fetchImpl = globalThis.fetch) {
-  const baseUrl = supabaseUrl.replace(/\/+$/, '');
+  const baseUrl = supabaseUrl.trim().replace(/\/+$/, '');
+  const trimmedKey = serviceKey.trim();
+  // Legacy service_role keys are 3-part JWTs (eyJ...); new sb_secret_ keys must NOT be sent as Bearer JWT!
+  const isLegacyJwt = trimmedKey.split('.').length === 3 && !trimmedKey.startsWith('sb_secret_');
 
   async function sbRequest(restPath, init = {}) {
+    const authHeaders = isLegacyJwt
+      ? { apikey: trimmedKey, Authorization: `Bearer ${trimmedKey}` }
+      : { apikey: trimmedKey };
+
     const res = await fetchImpl(`${baseUrl}/rest/v1/${restPath}`, {
       ...init,
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        ...authHeaders,
         'Content-Type': 'application/json',
         ...(init.headers ?? {}),
       },
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      const err = new Error(`SUPABASE_HTTP_${res.status}: ${errText.slice(0, 200)}`);
+      const err = new Error(`SUPABASE_HTTP_${res.status}: ${errText.slice(0, 220)}`);
       err.status = res.status;
+      err.supabaseBody = errText.slice(0, 220);
       throw err;
     }
     const text = await res.text();

@@ -296,20 +296,28 @@ test('Supabase Storage Adapter sends authenticated REST queries and maps rows cl
     return new Response('', { status: 201 });
   };
 
-  const sb = createSupabaseStorage('https://demo.supabase.co', 'secret_service_role_key', fakeFetch);
+  // 1. Legacy 3-part JWT service_role key sends BOTH apikey + Authorization: Bearer
+  const sb = createSupabaseStorage('https://demo.supabase.co', 'eyJhbGci.eyJyb2xl.c2ln', fakeFetch);
   assert.equal(sb.mode, 'supabase');
 
   const user = await sb.getUserByLowerUsername('coachsb');
   assert.ok(user);
   assert.equal(user.userId, 'u-sb-1');
-  assert.equal(calls[0].headers.Authorization, 'Bearer secret_service_role_key');
+  assert.equal(calls[0].headers.Authorization, 'Bearer eyJhbGci.eyJyb2xl.c2ln');
+  assert.equal(calls[0].headers.apikey, 'eyJhbGci.eyJyb2xl.c2ln');
+
+  // 2. Modern sb_secret_... key sends apikey ONLY (no invalid Bearer JWT header)
+  const sbModern = createSupabaseStorage('https://demo.supabase.co', 'sb_secret_demo123456', fakeFetch);
+  await sbModern.getUserByLowerUsername('coachsb');
+  assert.equal(calls[1].headers.apikey, 'sb_secret_demo123456');
+  assert.equal(calls[1].headers.Authorization, undefined);
 
   await sb.putUserSave('u-sb-1', 'slot_1', {
     hash: 'abc123',
     summary: { clubName: 'Real Madrid' },
     payload: { userClubId: 'c1' },
   });
-  assert.ok(calls[1].url.includes('on_conflict=user_id,slot_id'));
+  assert.ok(calls[2].url.includes('on_conflict=user_id,slot_id'));
 
   const saves = await sb.listUserSaves('u-sb-1');
   assert.equal(saves.length, 1);
