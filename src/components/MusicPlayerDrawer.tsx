@@ -61,9 +61,10 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
       idx >= 0
         ? [...activePool.slice(idx + 1), ...activePool.slice(0, idx)]
         : activePool.filter((t) => t.id !== currentTrack.id);
-    const nextIds = ordered
-      .slice(0, 20)
-      .map((t) => t.youtubeId)
+    const nextIds = [
+      currentTrack.youtubeId,
+      ...ordered.slice(0, 19).map((t) => t.youtubeId),
+    ]
       .filter(Boolean)
       .join(',');
     const params = new URLSearchParams({
