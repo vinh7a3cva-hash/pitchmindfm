@@ -213,8 +213,8 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
             {(
               [
                 ['all', `Tất cả (${SOUNDTRACK_LIST.length})`],
-                ['playlist_1', 'Playlist 1 (28)'],
-                ['playlist_2', 'Playlist 2 (25)'],
+                ['playlist_1', 'Playlist 1 (27)'],
+                ['playlist_2', 'Playlist 2 (26)'],
               ] as const
             ).map(([k, label]) => (
               <button
