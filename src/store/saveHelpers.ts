@@ -15,6 +15,8 @@ export interface SaveSummarySource {
  */
 const PLAYER_SCALAR_KEYS = [
   'clubId',
+  'clubName',
+  'leagueId',
   'ca',
   'pa',
   'age',
@@ -115,7 +117,12 @@ export function hydrateSavePayload<T extends CompactPlayerDiffContainer & { club
     const deltas = saved.playerDeltas ?? {};
     for (const [pid, base] of Object.entries(basePlayers)) {
       const patch = deltas[pid];
-      mergedPlayers[pid] = patch ? { ...base, ...patch } : { ...base };
+      const merged = patch ? { ...base, ...patch } : { ...base };
+      if (merged.clubId && saved.clubsById[merged.clubId]) {
+        merged.clubName = saved.clubsById[merged.clubId].name;
+        merged.leagueId = saved.clubsById[merged.clubId].leagueId;
+      }
+      mergedPlayers[pid] = merged;
     }
     if (saved.customPlayers) {
       for (const [pid, custom] of Object.entries(saved.customPlayers)) {
