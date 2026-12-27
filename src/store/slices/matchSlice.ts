@@ -1,7 +1,7 @@
 import type { IndividualTrainingPlan, NewsItem, Tactics } from '../../types/game';
 import { advanceCupForWeek, generateSeasonCups } from '../../engine/cupEngine';
 import { getDefaultTrackForPlayer, processWeeklyDevelopmentAndLoans } from '../../engine/developmentEngine';
-import { autoPickTactics } from '../../engine/formations';
+import { autoPickTactics, getPositionFit } from '../../engine/formations';
 import {
   applyLiveShout,
   applyLiveTacticChange,
@@ -155,21 +155,35 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
 
     if (!matchContext || !homeClubId || !awayClubId) return;
 
-    // Ensure suspended or injured starters in user's XI are swapped cleanly
+    // Ensure suspended or injured starters & bench players in user's matchday squad are swapped cleanly
     const nextTactics = { ...tacticsByClub };
     const ut = structuredClone(nextTactics[userClubId]);
     const userPlayers = Object.values(playersById).filter((p) => p.clubId === userClubId);
+    const isHealthy = (cand: { suspendedMatches?: number; injuredWeeks?: number } | undefined) =>
+      Boolean(cand && (cand.suspendedMatches ?? 0) === 0 && (cand.injuredWeeks ?? 0) === 0);
+
     for (const slot of ut.startingXI) {
       const p = playersById[slot.playerId];
-      if (p && ((p.suspendedMatches ?? 0) > 0 || (p.injuredWeeks ?? 0) > 0)) {
-        const rep = userPlayers.find(
-          (cand) =>
-            (cand.suspendedMatches ?? 0) === 0 &&
-            (cand.injuredWeeks ?? 0) === 0 &&
-            !ut.startingXI.some((x) => x.playerId === cand.id)
-        );
+      if (!p || !isHealthy(p)) {
+        const rep = userPlayers
+          .filter((cand) => isHealthy(cand) && !ut.startingXI.some((x) => x.playerId === cand.id))
+          .sort(
+            (a, b) =>
+              b.ca * getPositionFit(b, slot.positionGroup, slot.label) -
+              a.ca * getPositionFit(a, slot.positionGroup, slot.label)
+          )[0];
         if (rep) slot.playerId = rep.id;
       }
+    }
+    const starterSet = new Set(ut.startingXI.map((s) => s.playerId));
+    ut.substitutes = ut.substitutes.filter((pid) => !starterSet.has(pid) && isHealthy(playersById[pid]));
+    if (ut.substitutes.length < 7) {
+      const extraSubs = userPlayers
+        .filter((cand) => isHealthy(cand) && !starterSet.has(cand.id) && !ut.substitutes.includes(cand.id))
+        .sort((a, b) => b.ca - a.ca)
+        .slice(0, 7 - ut.substitutes.length)
+        .map((c) => c.id);
+      ut.substitutes.push(...extraSubs);
     }
     nextTactics[userClubId] = ut;
 

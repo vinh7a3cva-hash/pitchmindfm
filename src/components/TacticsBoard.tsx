@@ -629,7 +629,7 @@ export function TacticsBoard() {
                   {tactics.startingXI.map((slot) => {
                     const p = playersById[slot.playerId];
                     const stam = Math.round(p?.stamina ?? 100);
-                    const fitPct = p ? Math.round(getPositionFit(p, slot.positionGroup) * 100) : 0;
+                    const fitPct = p ? Math.round(getPositionFit(p, slot.positionGroup, slot.label) * 100) : 0;
                     const matchingRoles = Object.values(ROLES).filter(
                       (r) => r.group === slot.positionGroup
                     );
@@ -644,8 +644,11 @@ export function TacticsBoard() {
                             className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs max-w-[215px]"
                           >
                             {clubSquad.map((cand) => {
-                              const cFit = Math.round(getPositionFit(cand, slot.positionGroup) * 100);
+                              const cFit = Math.round(getPositionFit(cand, slot.positionGroup, slot.label) * 100);
                               const cStam = Math.round(cand.stamina ?? 100);
+                              const isBanned = (cand.suspendedMatches ?? 0) > 0;
+                              const isInjured = (cand.injuredWeeks ?? 0) > 0;
+                              const isOut = isBanned || isInjured;
                               const tag =
                                 cand.id === slot.playerId
                                   ? ''
@@ -654,10 +657,10 @@ export function TacticsBoard() {
                                   : tactics.substitutes.includes(cand.id)
                                   ? ' [Dự bị]'
                                   : '';
-                              const ban = (cand.suspendedMatches ?? 0) > 0 ? ' 🟥' : '';
-                              const inj = (cand.injuredWeeks ?? 0) > 0 ? ' 🏥' : '';
+                              const ban = isBanned ? ` 🟥 Treo giò (${cand.suspendedMatches}t)` : '';
+                              const inj = isInjured ? ` 🏥 Chấn thương (${cand.injuredWeeks}t)` : '';
                               return (
-                                <option key={cand.id} value={cand.id}>
+                                <option key={cand.id} value={cand.id} disabled={isOut && cand.id !== slot.playerId}>
                                   {cand.name} ({cand.position}, CA {cand.ca}, TL {cStam}%, Fit {cFit}%){tag}{ban}{inj}
                                 </option>
                               );
@@ -742,10 +745,15 @@ export function TacticsBoard() {
               {nonStarters.map((p) => {
                 const isSub = tactics.substitutes.includes(p.id);
                 const stam = Math.round(p.stamina ?? 100);
+                const isInjured = (p.injuredWeeks ?? 0) > 0;
+                const isBanned = (p.suspendedMatches ?? 0) > 0;
+                const isOut = isInjured || isBanned;
                 return (
                   <button
                     key={p.id}
+                    disabled={isOut}
                     onClick={() => {
+                      if (isOut) return;
                       if (selectedMoveSlotId) {
                         swapStarterPlayer(selectedMoveSlotId, p.id);
                         setSelectedMoveSlotId(null);
@@ -753,35 +761,50 @@ export function TacticsBoard() {
                         toggleSubPlayer(p.id);
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-lg border transition cursor-pointer inline-flex items-center gap-1.5 ${
-                      selectedMoveSlotId
-                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100 hover:bg-emerald-600/30 hover:border-emerald-400'
+                    title={
+                      isInjured
+                        ? `Đang chấn thương (nghỉ ${p.injuredWeeks} tuần) — không thể ra sân`
+                        : isBanned
+                        ? `Đang bị treo giò (${p.suspendedMatches} trận) — không thể ra sân`
+                        : undefined
+                    }
+                    className={`px-2.5 py-1 rounded-lg border transition inline-flex items-center gap-1.5 ${
+                      isOut
+                        ? 'bg-rose-950/40 border-rose-500/35 text-rose-300/70 opacity-65 cursor-not-allowed'
+                        : selectedMoveSlotId
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100 hover:bg-emerald-600/30 hover:border-emerald-400 cursor-pointer'
                         : isSub
-                        ? 'bg-sky-600/25 border-sky-500 text-sky-200 font-semibold'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+                        ? 'bg-sky-600/25 border-sky-500 text-sky-200 font-semibold cursor-pointer'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600 cursor-pointer'
                     }`}
                   >
                     <span className="text-emerald-400">{p.position}</span>
                     <span>
                       {p.name} ({p.ca})
                     </span>
-                    <span className="inline-flex items-center gap-1 ml-0.5">
-                      <span className="w-7 h-1.5 rounded-full bg-slate-800 overflow-hidden inline-block">
+                    {isInjured ? (
+                      <span className="text-[10px] font-bold text-rose-400">🏥 {p.injuredWeeks}t</span>
+                    ) : isBanned ? (
+                      <span className="text-[10px] font-bold text-rose-400">🟥 {p.suspendedMatches}t</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 ml-0.5">
+                        <span className="w-7 h-1.5 rounded-full bg-slate-800 overflow-hidden inline-block">
+                          <span
+                            className={`block h-full ${
+                              stam >= 80 ? 'bg-emerald-500' : stam >= 60 ? 'bg-amber-400' : 'bg-rose-500'
+                            }`}
+                            style={{ width: `${stam}%` }}
+                          />
+                        </span>
                         <span
-                          className={`block h-full ${
-                            stam >= 80 ? 'bg-emerald-500' : stam >= 60 ? 'bg-amber-400' : 'bg-rose-500'
+                          className={`text-[10px] font-bold ${
+                            stam >= 80 ? 'text-emerald-400' : stam >= 60 ? 'text-amber-300' : 'text-rose-400'
                           }`}
-                          style={{ width: `${stam}%` }}
-                        />
+                        >
+                          {stam}%
+                        </span>
                       </span>
-                      <span
-                        className={`text-[10px] font-bold ${
-                          stam >= 80 ? 'text-emerald-400' : stam >= 60 ? 'text-amber-300' : 'text-rose-400'
-                        }`}
-                      >
-                        {stam}%
-                      </span>
-                    </span>
+                    )}
                   </button>
                 );
               })}

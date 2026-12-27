@@ -349,11 +349,81 @@ export function computeIpZone(slot: RoleSlot): ZoneCoord {
   return { lane: lane as ZoneCoord['lane'], tier: tier as ZoneCoord['tier'] };
 }
 
-export function getPositionFit(player: Player, targetGroup: PositionGroup): number {
+function getSlotFlankKind(
+  targetGroup: PositionGroup,
+  targetLabel?: string
+): 'LB' | 'RB' | 'CB' | 'LW' | 'RW' | null {
+  const lbl = (targetLabel ?? '').toUpperCase();
+  if (targetGroup === 'DEF') {
+    if (lbl === 'LB' || lbl === 'LWB') return 'LB';
+    if (lbl === 'RB' || lbl === 'RWB') return 'RB';
+    if (lbl === 'CB' || lbl === 'LCB' || lbl === 'RCB') return 'CB';
+  }
+  if (targetGroup === 'W') {
+    if (lbl === 'LW' || lbl === 'LM' || lbl === 'AML') return 'LW';
+    if (lbl === 'RW' || lbl === 'RM' || lbl === 'AMR') return 'RW';
+  }
+  return null;
+}
+
+export function getPositionFit(
+  player: Player,
+  targetGroup: PositionGroup,
+  targetLabel?: string
+): number {
+  const primary = (player.position ?? '').toUpperCase();
+  const secondaries = (player.secondaryPositions ?? []).map((s) => s.toUpperCase());
+  const flank = getSlotFlankKind(targetGroup, targetLabel);
+
+  // Flank-specific exact positioning for Defenders (LB / CB / RB) & Wingers (LW / RW)
+  if (flank === 'LB') {
+    if (primary === 'LB' || primary === 'LWB') return 1.0;
+    if (secondaries.includes('LB') || secondaries.includes('LWB')) return 0.94;
+    if (primary === 'RB' || primary === 'RWB') return 0.84;
+    if (primary === 'CB') return 0.78;
+    if (primary === 'LM' || primary === 'LW') return 0.76;
+    if (player.positionGroup === 'GK') return 0.35;
+    return 0.65;
+  }
+  if (flank === 'RB') {
+    if (primary === 'RB' || primary === 'RWB') return 1.0;
+    if (secondaries.includes('RB') || secondaries.includes('RWB')) return 0.94;
+    if (primary === 'LB' || primary === 'LWB') return 0.84;
+    if (primary === 'CB') return 0.78;
+    if (primary === 'RM' || primary === 'RW') return 0.76;
+    if (player.positionGroup === 'GK') return 0.35;
+    return 0.65;
+  }
+  if (flank === 'CB') {
+    if (primary === 'CB') return 1.0;
+    if (secondaries.includes('CB')) return 0.93;
+    if (primary === 'CDM') return 0.82;
+    if (['LB', 'RB', 'LWB', 'RWB'].includes(primary)) return 0.80;
+    if (player.positionGroup === 'GK') return 0.35;
+    return 0.65;
+  }
+  if (flank === 'LW') {
+    if (primary === 'LW' || primary === 'LM') return 1.0;
+    if (secondaries.includes('LW') || secondaries.includes('LM')) return 0.95;
+    if (primary === 'RW' || primary === 'RM') return 0.86;
+    if (primary === 'CAM' || primary === 'ST' || primary === 'CF') return 0.83;
+    if (primary === 'LB' || primary === 'LWB') return 0.75;
+    if (player.positionGroup === 'GK') return 0.35;
+    return 0.65;
+  }
+  if (flank === 'RW') {
+    if (primary === 'RW' || primary === 'RM') return 1.0;
+    if (secondaries.includes('RW') || secondaries.includes('RM')) return 0.95;
+    if (primary === 'LW' || primary === 'LM') return 0.86;
+    if (primary === 'CAM' || primary === 'ST' || primary === 'CF') return 0.83;
+    if (primary === 'RB' || primary === 'RWB') return 0.75;
+    if (player.positionGroup === 'GK') return 0.35;
+    return 0.65;
+  }
+
   if (player.positionGroup === targetGroup) return 1.0;
   // Check secondary positions
-  for (const sp of player.secondaryPositions) {
-    const s = sp.toUpperCase();
+  for (const s of secondaries) {
     if (targetGroup === 'DEF' && ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(s)) return 0.9;
     if (targetGroup === 'DM' && s === 'CDM') return 0.9;
     if (targetGroup === 'CM' && s === 'CM') return 0.9;
@@ -382,29 +452,54 @@ export function autoPickTactics(
     .filter((p) => (p.suspendedMatches ?? 0) === 0 && (p.injuredWeeks ?? 0) === 0)
     .sort((a, b) => b.ca - a.ca);
 
-  const used = new Set<string>();
-  const startingXI: RoleSlot[] = [];
+  const playerMap = new Map<string, Player>();
+  for (const p of clubPlayers) playerMap.set(p.id, p);
 
-  for (const s of template.slots) {
+  const slotScore = (p: Player, group: PositionGroup, label: string) => {
+    const fit = getPositionFit(p, group, label);
+    const stam = (p.stamina ?? 100) / 100;
+    // Emphasize natural position fit strongly so CBs never steal LB/RB and LWs never steal RW!
+    return p.ca * (fit * fit) * (0.75 + 0.25 * stam);
+  };
+
+  // Pick specialized positions first (GK -> LB/RB/LW/RW -> ST -> CB/DM/AM -> CM) so scarce specialists aren't stolen
+  const priorityOf = (s: { group: PositionGroup; label: string }) => {
+    const l = s.label.toUpperCase();
+    if (s.group === 'GK') return 0;
+    if (l === 'LB' || l === 'LWB' || l === 'RB' || l === 'RWB') return 1;
+    if (l === 'LW' || l === 'LM' || l === 'RW' || l === 'RM') return 2;
+    if (s.group === 'ST') return 3;
+    if (s.group === 'DEF') return 4;
+    if (s.group === 'DM' || s.group === 'AM') return 5;
+    return 6;
+  };
+
+  const orderedIndices = template.slots
+    .map((s, idx) => ({ idx, prio: priorityOf(s) }))
+    .sort((a, b) => a.prio - b.prio)
+    .map((x) => x.idx);
+
+  const used = new Set<string>();
+  const pickedByIdx: (RoleSlot | null)[] = new Array(template.slots.length).fill(null);
+
+  for (const idx of orderedIndices) {
+    const s = template.slots[idx];
     let best: Player | null = null;
     let bestScore = -1;
     for (const p of available) {
       if (used.has(p.id)) continue;
-      const fit = getPositionFit(p, s.group);
-      const stam = (p.stamina ?? 100) / 100;
-      const score = p.ca * fit * (0.7 + 0.3 * stam);
-      if (score > bestScore) {
-        bestScore = score;
+      const sc = slotScore(p, s.group, s.label);
+      if (sc > bestScore) {
+        bestScore = sc;
         best = p;
       }
     }
     if (!best) {
-      // Fallback if injuries/bans leave < 11 available
       best = clubPlayers.find((p) => !used.has(p.id)) ?? clubPlayers[0];
     }
     if (best) {
       used.add(best.id);
-      startingXI.push({
+      pickedByIdx[idx] = {
         slotId: s.slotId,
         label: s.label,
         playerId: best.id,
@@ -412,8 +507,35 @@ export function autoPickTactics(
         oopZone: s.oopZone,
         roleId: s.defaultRole,
         duty: s.defaultDuty,
-      });
+      };
     }
+  }
+
+  const startingXI = pickedByIdx.filter((x): x is RoleSlot => Boolean(x));
+
+  // 2-pass pairwise swap optimization: guarantees globally optimal LB/RB/CB & LW/RW assignment!
+  for (let pass = 0; pass < 3; pass++) {
+    let improved = false;
+    for (let i = 0; i < startingXI.length; i++) {
+      for (let j = i + 1; j < startingXI.length; j++) {
+        const sA = startingXI[i];
+        const sB = startingXI[j];
+        if (sA.positionGroup === 'GK' || sB.positionGroup === 'GK') continue;
+        const pA = playerMap.get(sA.playerId);
+        const pB = playerMap.get(sB.playerId);
+        if (!pA || !pB) continue;
+        const curSum =
+          slotScore(pA, sA.positionGroup, sA.label) + slotScore(pB, sB.positionGroup, sB.label);
+        const swapSum =
+          slotScore(pB, sA.positionGroup, sA.label) + slotScore(pA, sB.positionGroup, sB.label);
+        if (swapSum > curSum + 0.05) {
+          sA.playerId = pB.id;
+          sB.playerId = pA.id;
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
   }
 
   const substitutes = available

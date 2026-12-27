@@ -95,7 +95,7 @@ export function makeLiveSubstitution(
 
   const outP = allPlayersById[slot.playerId];
   const inP = allPlayersById[inPlayerId];
-  if (!inP) return false;
+  if (!inP || (inP.injuredWeeks ?? 0) > 0 || (inP.suspendedMatches ?? 0) > 0) return false;
 
   slot.playerId = inPlayerId;
   team.tactics.substitutes = team.tactics.substitutes.filter((id) => id !== inPlayerId);

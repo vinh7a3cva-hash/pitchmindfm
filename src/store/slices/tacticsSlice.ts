@@ -90,8 +90,10 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
   },
 
   swapStarterPlayer: (slotId, newPlayerId) => {
-    const { userClubId, tacticsByClub } = get();
+    const { userClubId, tacticsByClub, playersById } = get();
     if (!userClubId || !tacticsByClub[userClubId]) return;
+    const incoming = playersById[newPlayerId];
+    if (!incoming || (incoming.injuredWeeks ?? 0) > 0 || (incoming.suspendedMatches ?? 0) > 0) return;
     const cur = structuredClone(tacticsByClub[userClubId]);
     const targetSlot = cur.startingXI.find((s) => s.slotId === slotId);
     if (!targetSlot || targetSlot.playerId === newPlayerId) return;
@@ -203,13 +205,19 @@ export const createTacticsSlice: StoreSlice<TacticsSlice> = (set, get) => ({
   },
 
   toggleSubPlayer: (playerId) => {
-    const { userClubId, tacticsByClub } = get();
+    const { userClubId, tacticsByClub, playersById } = get();
     if (!userClubId || !tacticsByClub[userClubId]) return;
+    const p = playersById[playerId];
     const cur = structuredClone(tacticsByClub[userClubId]);
     if (cur.startingXI.some((s) => s.playerId === playerId)) return;
     if (cur.substitutes.includes(playerId)) {
       cur.substitutes = cur.substitutes.filter((id) => id !== playerId);
-    } else if (cur.substitutes.length < 7) {
+    } else if (
+      cur.substitutes.length < 7 &&
+      p &&
+      (p.injuredWeeks ?? 0) === 0 &&
+      (p.suspendedMatches ?? 0) === 0
+    ) {
       cur.substitutes.push(playerId);
     }
     set({ tacticsByClub: { ...tacticsByClub, [userClubId]: cur } });

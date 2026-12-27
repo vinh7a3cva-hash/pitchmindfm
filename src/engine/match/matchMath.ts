@@ -131,7 +131,7 @@ export function computeLineRatings(
   for (const s of activeSlots) {
     const p = allPlayersById[s.playerId];
     if (!p) continue;
-    const fit = getPositionFit(p, s.positionGroup);
+    const fit = getPositionFit(p, s.positionGroup, s.label);
     const stam = team.stamina[p.id] ?? 100;
     const ment = team.mentalFatigue[p.id] ?? 0;
     const eff = getEffectiveRating(p, fit, stam, ment, momMod);
