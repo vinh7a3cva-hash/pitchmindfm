@@ -116,6 +116,42 @@ export function makeLiveSubstitution(
   return true;
 }
 
+/**
+ * Swaps two active players' positions on the pitch during a live match.
+ */
+export function swapLivePositions(
+  session: LiveMatchSession,
+  side: 'home' | 'away',
+  slotIdA: string,
+  slotIdB: string,
+  allPlayersById: Record<string, Player>
+): boolean {
+  if (!slotIdA || !slotIdB || slotIdA === slotIdB) return false;
+  const team = session[side];
+  const slotA = team.tactics.startingXI.find((s) => s.slotId === slotIdA);
+  const slotB = team.tactics.startingXI.find((s) => s.slotId === slotIdB);
+  if (!slotA || !slotB) return false;
+  if (team.redCardIds.includes(slotA.playerId) || team.redCardIds.includes(slotB.playerId)) {
+    return false;
+  }
+
+  const pA = allPlayersById[slotA.playerId];
+  const pB = allPlayersById[slotB.playerId];
+  const tmp = slotA.playerId;
+  slotA.playerId = slotB.playerId;
+  slotB.playerId = tmp;
+
+  session.events.push({
+    minute: Math.max(1, session.minute),
+    teamId: team.club.id,
+    type: 'shout',
+    text: `${Math.max(1, session.minute)}' [Đảo vị trí] HLV ${team.club.name} đổi chỗ ${pA?.name ?? ''} (${slotB.label}) ↔ ${pB?.name ?? ''} (${slotA.label})!`,
+    ballX: 50,
+    ballY: 50,
+  });
+  return true;
+}
+
 export function extractMatchResult(session: LiveMatchSession): MatchResult {
   const totalPoss = Math.max(1, session.homePossTicks + session.awayPossTicks);
   const homePossPct = Math.round((session.homePossTicks / totalPoss) * 100);

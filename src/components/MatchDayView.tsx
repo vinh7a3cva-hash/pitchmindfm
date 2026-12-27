@@ -123,6 +123,7 @@ export function MatchDayView() {
     sendLiveShout,
     applyTeamTalk,
     makeLiveSub,
+    swapLivePosition,
     simulateToFullTime,
     finishMatchAndAdvance,
   } = useGameStore();
@@ -1414,6 +1415,7 @@ export function MatchDayView() {
             onSelectOutSlot={setSelectedOutSlot}
             onSelectInPlayer={setSelectedInPlayer}
             onSub={handleSub}
+            onSwapPositions={swapLivePosition}
             onShout={handleShout}
             onTweakTactics={tweakLiveTactics}
           />

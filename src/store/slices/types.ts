@@ -242,6 +242,7 @@ export interface GameStore {
   ) => void;
   sendLiveShout: (shout: 'encourage' | 'demand_more' | 'focus' | 'calm_down' | 'praise') => boolean;
   makeLiveSub: (outSlotId: string, inPlayerId: string) => boolean;
+  swapLivePosition: (slotIdA: string, slotIdB: string) => boolean;
   simulateToFullTime: () => void;
   finishMatchAndAdvance: () => void;
 

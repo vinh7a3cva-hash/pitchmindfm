@@ -15,6 +15,7 @@ interface LiveTacticsPanelProps {
   onSelectOutSlot: (slotId: string) => void;
   onSelectInPlayer: (playerId: string) => void;
   onSub: () => void;
+  onSwapPositions: (slotIdA: string, slotIdB: string) => void;
   onShout: (shout: 'encourage' | 'demand_more' | 'focus' | 'calm_down' | 'praise') => void;
   onTweakTactics: (
     patch: Partial<TeamInstructions> & {
@@ -39,6 +40,7 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
   onSelectOutSlot,
   onSelectInPlayer,
   onSub,
+  onSwapPositions,
   onShout,
   onTweakTactics,
 }: LiveTacticsPanelProps) {
@@ -144,13 +146,15 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
         </div>
       </div>
 
-      {/* Live 11-Player Quick Status & 1-Click Sub Picker */}
+      {/* Live 11-Player Quick Status, 1-Click Sub & Live Position Swap */}
       <div className="pt-3 border-t border-slate-800 space-y-2 text-xs">
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-emerald-400">Đội hình 11 người đang đá (Bấm để chọn thay)</span>
+          <span className="font-semibold text-emerald-400">
+            Đội hình 11 người (Bấm chọn để thay hoặc đảo vị trí)
+          </span>
           <span className="text-[10px] text-slate-500">Điểm • Thể lực</span>
         </div>
-        <div className="max-h-[195px] overflow-y-auto pr-1 space-y-1">
+        <div className="max-h-[210px] overflow-y-auto pr-1 space-y-1">
           {userTeam.tactics.startingXI.map((s) => {
             const p = playersById[s.playerId];
             const isRed = userTeam.redCardIds.includes(s.playerId);
@@ -158,19 +162,22 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
             const stam = Math.round(userTeam.stamina[s.playerId] ?? 100);
             const rat = (userTeam.ratings[s.playerId] ?? 6.5).toFixed(1);
             const isPicked = selectedOutSlot === s.slotId;
+            const canSwapWithPicked = !finished && !isRed && Boolean(selectedOutSlot) && !isPicked;
             return (
-              <button
+              <div
                 key={s.slotId}
-                type="button"
-                disabled={finished || isRed || userTeam.subsUsed >= 5}
-                onClick={() => onSelectOutSlot(s.slotId)}
-                className={`w-full px-2 py-1 rounded-md border flex items-center justify-between gap-2 text-left transition cursor-pointer disabled:opacity-45 ${
+                className={`w-full px-2 py-1 rounded-md border flex items-center justify-between gap-1.5 transition ${
                   isPicked
                     ? 'bg-sky-500/20 border-sky-400 text-white'
                     : 'bg-slate-950/75 border-slate-800 hover:border-slate-700 text-slate-200'
                 }`}
               >
-                <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  disabled={finished || isRed}
+                  onClick={() => onSelectOutSlot(isPicked ? '' : s.slotId)}
+                  className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer disabled:opacity-45"
+                >
                   <span className="px-1 py-0.5 rounded bg-slate-800 text-[9px] font-bold text-emerald-400 w-7 text-center shrink-0">
                     {s.label}
                   </span>
@@ -179,8 +186,22 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
                   </span>
                   {isYellow && <span title="Thẻ vàng">🟨</span>}
                   {isRed && <span title="Thẻ đỏ">🟥</span>}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
+                </button>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {canSwapWithPicked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSwapPositions(selectedOutSlot, s.slotId);
+                        onSelectOutSlot('');
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10px] font-bold cursor-pointer transition"
+                      title="Đảo vị trí ngay trên sân với cầu thủ đang chọn"
+                    >
+                      ⇄ Đổi
+                    </button>
+                  )}
                   <span
                     className={`font-bold text-[11px] ${
                       Number(rat) >= 7.2
@@ -192,7 +213,7 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
                   >
                     {rat}
                   </span>
-                  <div className="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-10 h-1.5 bg-slate-800 rounded-full overflow-hidden">
                     <div
                       className={`h-full ${
                         stam >= 70 ? 'bg-emerald-500' : stam >= 50 ? 'bg-amber-400' : 'bg-rose-500'
@@ -202,7 +223,7 @@ export const LiveTacticsPanel = memo(function LiveTacticsPanel({
                   </div>
                   <span className="text-[10px] text-slate-400 w-7 text-right">{stam}%</span>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

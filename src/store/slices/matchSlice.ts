@@ -10,6 +10,7 @@ import {
   makeLiveSubstitution,
   simulateMatch,
   stepMatchMinute,
+  swapLivePositions,
 } from '../../engine/matchEngine';
 import {
   applyMatchResultToState,
@@ -38,6 +39,7 @@ export type MatchSlice = Pick<
   | 'tweakLiveTactics'
   | 'sendLiveShout'
   | 'makeLiveSub'
+  | 'swapLivePosition'
   | 'simulateToFullTime'
   | 'finishMatchAndAdvance'
   | 'startNextSeason'
@@ -324,6 +326,15 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
     if (!liveSession || !liveUserSide || liveSession.finished) return false;
     const cloned = structuredClone(liveSession);
     const ok = makeLiveSubstitution(cloned, liveUserSide, outSlotId, inPlayerId, playersById);
+    if (ok) set({ liveSession: cloned });
+    return ok;
+  },
+
+  swapLivePosition: (slotIdA, slotIdB) => {
+    const { liveSession, liveUserSide, playersById } = get();
+    if (!liveSession || !liveUserSide || liveSession.finished) return false;
+    const cloned = structuredClone(liveSession);
+    const ok = swapLivePositions(cloned, liveUserSide, slotIdA, slotIdB, playersById);
     if (ok) set({ liveSession: cloned });
     return ok;
   },

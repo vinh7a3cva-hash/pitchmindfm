@@ -21,6 +21,7 @@ import {
   applyLiveTacticChange,
   extractMatchResult,
   makeLiveSubstitution,
+  swapLivePositions,
 } from './match/matchActions';
 
 export type { LiveMatchSession, TeamRuntime };
@@ -29,6 +30,7 @@ export {
   applyLiveTacticChange,
   extractMatchResult,
   makeLiveSubstitution,
+  swapLivePositions,
 };
 
 export function createLiveMatchSession(
