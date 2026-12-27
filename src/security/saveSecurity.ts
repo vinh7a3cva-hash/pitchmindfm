@@ -89,6 +89,28 @@ export function sanitizeHexColor(color?: string | null, fallback = '#059669'): s
 }
 
 /**
+ * Deterministic canonical JSON stringify (recursively sorts object keys).
+ * Guarantees identical SHA-256 hashes even after PostgreSQL JSONB reorders object keys.
+ */
+export function canonicalJsonStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map((item) => (item === undefined ? 'null' : canonicalJsonStringify(item))).join(',') + ']';
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  const parts: string[] = [];
+  for (const k of keys) {
+    const v = obj[k];
+    if (v === undefined) continue;
+    parts.push(JSON.stringify(k) + ':' + canonicalJsonStringify(v));
+  }
+  return '{' + parts.join(',') + '}';
+}
+
+/**
  * Computes SHA-256 hex digest using standard Web Crypto API (supported in browsers & Node 20+).
  */
 export async function computeSha256Hex(text: string): Promise<string> {

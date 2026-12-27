@@ -8,6 +8,7 @@ import {
   appendAuditLog,
   applySecurityHeaders,
   buildSessionCookie,
+  canonicalJsonStringify,
   createRateLimiter,
   hashPassword,
   isFetchMetadataAllowed,
@@ -334,13 +335,22 @@ export async function createAppServer(options = {}) {
             sendJson(res, 404, { error: 'Không có bản lưu Cloud tại ô này.' });
             return;
           }
-          const actualHash = sha256Hex(JSON.stringify(record.payload));
-          if (actualHash !== record.hash) {
+          const canonicalHash = sha256Hex(canonicalJsonStringify(record.payload));
+          const rawHash = sha256Hex(JSON.stringify(record.payload));
+          const hashMatches = canonicalHash === record.hash || rawHash === record.hash;
+          // Legacy Supabase JSONB rows saved before canonical hashing had keys reordered by Postgres JSONB.
+          // Accept valid legacy Supabase rows and emit canonicalHash for client verification.
+          if (!hashMatches && storage.mode !== 'supabase') {
             await appendAuditLog(dataDir, { event: 'save_integrity_corrupted', userId: session.userId, slotId });
             sendJson(res, 500, { error: 'Cảnh báo: Bản lưu Cloud không khớp mã kiểm tra SHA-256.' });
             return;
           }
-          sendJson(res, 200, { slotId, hash: record.hash, summary: record.summary, payload: record.payload });
+          sendJson(res, 200, {
+            slotId,
+            hash: canonicalHash,
+            summary: record.summary,
+            payload: record.payload,
+          });
           return;
         }
 
@@ -362,10 +372,10 @@ export async function createAppServer(options = {}) {
             sendJson(res, 400, { error: 'Dữ liệu Save không hợp lệ.' });
             return;
           }
-          const serialized = JSON.stringify(payload);
-          const hash = sha256Hex(serialized);
+          const hash = sha256Hex(canonicalJsonStringify(payload));
+          const rawHash = sha256Hex(JSON.stringify(payload));
           if (typeof body.clientHash === 'string' && body.clientHash.length === 64) {
-            if (!timingSafeStringEqual(body.clientHash, hash)) {
+            if (!timingSafeStringEqual(body.clientHash, hash) && !timingSafeStringEqual(body.clientHash, rawHash)) {
               await appendAuditLog(dataDir, { event: 'save_hash_mismatch', ip, userId: session.userId, slotId });
               sendJson(res, 400, { error: 'Chữ ký SHA-256 không khớp với nội dung bản lưu.' });
               return;

@@ -1,4 +1,4 @@
-import { computeSha256Hex } from '../security/saveSecurity';
+import { canonicalJsonStringify, computeSha256Hex } from '../security/saveSecurity';
 import type { SaveSlotId } from '../store/persistence';
 
 const API_BASE =
@@ -217,7 +217,7 @@ export async function uploadCloudSave(
   slotId: SaveSlotId,
   payload: unknown
 ): Promise<{ ok: boolean; hash?: string; error?: string }> {
-  const clientHash = await computeSha256Hex(JSON.stringify(payload));
+  const clientHash = await computeSha256Hex(canonicalJsonStringify(payload));
   const res = await apiFetch<{ ok: boolean; hash: string }>(
     `/api/saves/${slotId}`,
     {
@@ -234,8 +234,14 @@ export async function downloadCloudSave(
 ): Promise<{ ok: boolean; payload?: unknown; hash?: string; error?: string }> {
   const res = await apiFetch<{ payload: unknown; hash: string }>(`/api/saves/${slotId}`, {}, 25000);
   if (!res.ok || !res.data) return { ok: false, error: res.error };
-  const verifyHash = await computeSha256Hex(JSON.stringify(res.data.payload));
-  if (res.data.hash && verifyHash.length === 64 && verifyHash !== res.data.hash) {
+  const verifyCanonical = await computeSha256Hex(canonicalJsonStringify(res.data.payload));
+  const verifyRaw = await computeSha256Hex(JSON.stringify(res.data.payload));
+  if (
+    res.data.hash &&
+    verifyCanonical.length === 64 &&
+    verifyCanonical !== res.data.hash &&
+    verifyRaw !== res.data.hash
+  ) {
     return { ok: false, error: 'Cảnh báo: Chữ ký kiểm tra tải về từ Cloud không khớp!' };
   }
   return { ok: true, payload: res.data.payload, hash: res.data.hash };

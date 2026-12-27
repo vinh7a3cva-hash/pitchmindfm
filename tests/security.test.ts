@@ -14,6 +14,7 @@ import {
   stripUnsafeKeys,
 } from '../src/security/saveSecurity.ts';
 import {
+  canonicalJsonStringify,
   hashPassword,
   resolveSafeSavePath,
   sha256Hex,
@@ -163,8 +164,8 @@ test('Backend API Integration: Auth, Security Headers, CSRF, Fetch Metadata, Clo
     });
     assert.equal(noCsrfRes.status, 403);
 
-    // 5. Upload Cloud Save WITH CSRF + SHA-256 verification
-    const clientHash = sha256Hex(JSON.stringify(samplePayload));
+    // 5. Upload Cloud Save WITH CSRF + canonical SHA-256 verification (JSONB key-order invariant!)
+    const clientHash = sha256Hex(canonicalJsonStringify(samplePayload));
     const putOk = await fetch(`${base}/api/saves/slot_1`, {
       method: 'PUT',
       headers: {

@@ -36,6 +36,27 @@ export function sha256Hex(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/**
+ * Deterministic canonical JSON stringify (sorts object keys recursively).
+ * Required because PostgreSQL JSONB reorders object keys on storage.
+ */
+export function canonicalJsonStringify(value) {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map((item) => (item === undefined ? 'null' : canonicalJsonStringify(item))).join(',') + ']';
+  }
+  const keys = Object.keys(value).sort();
+  const parts = [];
+  for (const k of keys) {
+    const v = value[k];
+    if (v === undefined) continue;
+    parts.push(JSON.stringify(k) + ':' + canonicalJsonStringify(v));
+  }
+  return '{' + parts.join(',') + '}';
+}
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto
