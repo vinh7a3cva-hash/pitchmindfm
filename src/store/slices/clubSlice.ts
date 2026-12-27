@@ -3,7 +3,7 @@ import { generateSeasonCups } from '../../engine/cupEngine';
 import { getDefaultTrackForPlayer } from '../../engine/developmentEngine';
 import { autoPickTactics, FORMATIONS } from '../../engine/formations';
 import { generateLeagueFixtures } from '../../engine/seasonEngine';
-import type { TransferRecord } from '../../engine/transferEngine';
+import { getLoanAvailability, type TransferRecord } from '../../engine/transferEngine';
 import { generateAllWorldFixtures } from '../../engine/worldLeagueEngine';
 import type { PressConferenceBonus } from '../../engine/rivalryEngine';
 import { sanitizeNumber } from '../../security/saveSecurity';
@@ -242,8 +242,17 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     if (player.loanInfo) {
       return { ok: false, message: 'Cầu thủ này đang trong hợp đồng cho mượn.' };
     }
+    const parentClub = nextClubs[player.clubId];
+    if (!parentClub) return { ok: false, message: 'Không tìm thấy CLB chủ quản.' };
+
+    const parentSquad = Object.values(nextPlayers).filter((p) => p.clubId === parentClub.id);
+    const loanCheck = getLoanAvailability(player, parentClub, parentSquad);
+    if (!loanCheck.available) {
+      return { ok: false, message: loanCheck.reason };
+    }
+
     if (player.ca > buyer.avgOvrTop11 + 5) {
-      return { ok: false, message: `${player.clubName} từ chối cho mượn trụ cột quá đẳng cấp so với vị thế hiện tại.` };
+      return { ok: false, message: `${player.clubName} từ chối cho mượn cầu thủ quá đẳng cấp so với vị thế hiện tại.` };
     }
 
     const loanFee =
@@ -256,9 +265,6 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
         message: `Không đủ ngân sách chuyển nhượng (cần phí mượn €${(loanFee / 1_000_000).toFixed(1)}M).`,
       };
     }
-
-    const parentClub = nextClubs[player.clubId];
-    if (!parentClub) return { ok: false, message: 'Không tìm thấy CLB chủ quản.' };
 
     buyer.transferBudgetEur -= loanFee;
     buyer.balanceEur -= loanFee;

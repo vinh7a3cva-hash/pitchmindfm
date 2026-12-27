@@ -327,3 +327,46 @@ export function generateIncomingAiBids(
 
   return { newBids: [bid], news: [newsItem] };
 }
+
+/**
+ * Determines whether a player's parent club is realistically willing to loan them out.
+ * Key starters, team leaders, superstars (CA >= 83), or thin squads are NEVER available for loan.
+ */
+export function getLoanAvailability(
+  player: Player,
+  parentClub: Club | undefined,
+  clubSquadPlayers: Player[]
+): { available: boolean; reason: string } {
+  if (!player.clubId || !parentClub) {
+    return { available: false, reason: 'Cầu thủ tự do (ký miễn phí, không cần mượn)' };
+  }
+  if (player.loanInfo) {
+    return { available: false, reason: 'Đang trong hợp đồng cho mượn' };
+  }
+  if (player.ca >= 83) {
+    return { available: false, reason: `${parentClub.name} không cho mượn ngôi sao đẳng cấp (CA ${player.ca})` };
+  }
+  if (player.hierarchyTier === 'team_leader' || player.hierarchyTier === 'highly_influential') {
+    return { available: false, reason: `Trụ cột phòng thay đồ của ${parentClub.name} — không cho mượn` };
+  }
+  if (clubSquadPlayers.length <= 18) {
+    return { available: false, reason: `${parentClub.name} đang thiếu quân số — không cho mượn` };
+  }
+
+  const sortedByCa = [...clubSquadPlayers].sort((a, b) => b.ca - a.ca);
+  const rankInClub = sortedByCa.findIndex((p) => p.id === player.id) + 1;
+  if (rankInClub > 0 && rankInClub <= 10) {
+    return { available: false, reason: `Đá chính quan trọng (#${rankInClub}) của ${parentClub.name} — không cho mượn` };
+  }
+  if (rankInClub > 0 && rankInClub <= 13 && player.age > 21) {
+    return { available: false, reason: `Nhân tố xoay tua chính của ${parentClub.name} — không cho mượn` };
+  }
+
+  return {
+    available: true,
+    reason:
+      player.age <= 22
+        ? 'Tài năng trẻ — CLB chủ quản sẵn sàng cho mượn tích lũy kinh nghiệm'
+        : 'Dự bị / ít được ra sân — CLB chủ quản đồng ý cho mượn',
+  };
+}

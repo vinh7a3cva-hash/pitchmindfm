@@ -5,6 +5,7 @@ import {
   computeAskingPrice,
   evaluateClubOffer,
   evaluatePlayerContract,
+  getLoanAvailability,
   getTransferWindowState,
 } from '../engine/transferEngine';
 import type { Player } from '../types/game';
@@ -44,6 +45,7 @@ export function TransferMarketView() {
   const [maxAge, setMaxAge] = useState(35);
   const [minCa, setMinCa] = useState(72);
   const [sortBy, setSortBy] = useState<'ca_desc' | 'value_desc' | 'value_asc' | 'pa_desc' | 'age_asc'>('ca_desc');
+  const [onlyLoanable, setOnlyLoanable] = useState(false);
 
   // 2-Step Negotiation Modal State
   const [inspectPlayer, setInspectPlayer] = useState<Player | null>(null);
@@ -67,6 +69,17 @@ export function TransferMarketView() {
   const isPlayerRevealed = (p: Player) =>
     p.clubId === userClubId || p.ca >= 85 || scoutSet.has(p.id);
 
+  const squadByClub = useMemo(() => {
+    const map: Record<string, Player[]> = {};
+    for (const p of Object.values(playersById)) {
+      if (p.clubId) {
+        if (!map[p.clubId]) map[p.clubId] = [];
+        map[p.clubId].push(p);
+      }
+    }
+    return map;
+  }, [playersById]);
+
   const marketPlayers = useMemo(() => {
     if (!userClubId) return [];
     const q = query.trim().toLowerCase();
@@ -74,6 +87,12 @@ export function TransferMarketView() {
       .filter((p) => p.clubId !== userClubId)
       .filter((p) => (posFilter === 'ALL' ? true : p.positionGroup === posFilter))
       .filter((p) => p.age <= maxAge && p.ca >= minCa)
+      .filter((p) =>
+        onlyLoanable
+          ? Boolean(p.clubId) &&
+            getLoanAvailability(p, clubsById[p.clubId!], squadByClub[p.clubId!] ?? []).available
+          : true
+      )
       .filter((p) =>
         q === '' ? true : p.name.toLowerCase().includes(q) || p.clubName.toLowerCase().includes(q)
       )
@@ -85,7 +104,7 @@ export function TransferMarketView() {
         return b.ca - a.ca || b.marketValueEur - a.marketValueEur;
       })
       .slice(0, 60);
-  }, [playersById, userClubId, query, posFilter, maxAge, minCa, sortBy]);
+  }, [playersById, clubsById, squadByClub, userClubId, query, posFilter, maxAge, minCa, sortBy, onlyLoanable]);
 
   const userSquad = useMemo(() => {
     if (!userClubId) return [];
@@ -341,6 +360,26 @@ export function TransferMarketView() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyLoanable((v) => !v);
+                if (!onlyLoanable && minCa > 76) setMinCa(68);
+              }}
+              className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition ${
+                onlyLoanable
+                  ? 'bg-indigo-600 border-indigo-400 text-white'
+                  : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'
+              }`}
+            >
+              {onlyLoanable ? '✓ Đang lọc: Chỉ cầu thủ CLB đồng ý cho mượn' : 'Lọc: Chỉ hiện cầu thủ cho mượn'}
+            </button>
+            <span className="text-[11px] text-slate-400">
+              CLB chủ quản chỉ cho mượn cầu thủ trẻ hoặc dự bị — không cho mượn trụ cột đá chính.
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -464,16 +503,30 @@ export function TransferMarketView() {
                           >
                             Hồ sơ
                           </button>
-                          {p.clubId && !p.loanInfo && (
-                            <button
-                              disabled={windowState === 'closed' || (ffpTransferBanActive && windowState === 'summer')}
-                              onClick={() => setActionToast(loanInPlayer(p.id))}
-                              className="px-2 py-1 rounded bg-indigo-600/80 hover:bg-indigo-500 text-white font-semibold disabled:opacity-40 cursor-pointer"
-                              title="Mượn cầu thủ 1 mùa (phí thấp 0-3M€, gánh 75% lương)"
-                            >
-                              Mượn
-                            </button>
-                          )}
+                          {p.clubId && !p.loanInfo && (() => {
+                            const loanStatus = getLoanAvailability(
+                              p,
+                              clubsById[p.clubId],
+                              squadByClub[p.clubId] ?? []
+                            );
+                            return loanStatus.available ? (
+                              <button
+                                disabled={windowState === 'closed' || (ffpTransferBanActive && windowState === 'summer')}
+                                onClick={() => setActionToast(loanInPlayer(p.id))}
+                                className="px-2 py-1 rounded bg-indigo-600/85 hover:bg-indigo-500 text-white font-semibold disabled:opacity-40 cursor-pointer"
+                                title={loanStatus.reason}
+                              >
+                                Mượn
+                              </button>
+                            ) : (
+                              <span
+                                className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800 text-slate-500 text-[10px] font-medium select-none"
+                                title={loanStatus.reason}
+                              >
+                                Không cho mượn
+                              </span>
+                            );
+                          })()}
                           <button
                             disabled={
                               Boolean(p.clubId) &&
