@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeftRight,
-  Award,
   Eye,
   FastForward,
   Grid,
-  Megaphone,
   Pause,
   Play,
   SkipForward,
-  Sliders,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,6 +26,8 @@ import {
 import { ClubBadge } from './MediaBadges';
 import { LiveCommentaryCard, type CommentaryFilter } from './matchday/LiveCommentaryCard';
 import { LiveStatsCard } from './matchday/LiveStatsCard';
+import { LiveTacticsPanel } from './matchday/LiveTacticsPanel';
+import { TopRatingsCard } from './matchday/TopRatingsCard';
 import type { MatchEvent } from '../types/game';
 
 function getPhaseLabel(ev?: MatchEvent): { label: string; color: string } {
@@ -1404,289 +1402,28 @@ export function MatchDayView() {
           />
 
           {/* Live Tactical Adjustments + Subs + Shouts */}
-          <div
-            className={`${
-              mobileMatchTab === 'tactics' ? 'block' : 'hidden xl:block'
-            } bg-slate-900 border border-emerald-500/30 rounded-xl p-4 space-y-4`}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                <Sliders className="w-4 h-4" />
-                <span>Chỉ đạo & Chiến thuật</span>
-              </div>
-              <span className="text-[11px] text-slate-400">
-                Thay người: {userTeam.subsUsed} / 5
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <span className="text-slate-400 block mb-1">Tâm lý (Mentality)</span>
-                <select
-                  disabled={liveSession.finished}
-                  value={ins.mentality}
-                  onChange={(e) =>
-                    tweakLiveTactics({
-                      mentality: e.target.value as typeof ins.mentality,
-                    })
-                  }
-                  className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5"
-                >
-                  <option value="very_defensive">Siêu thủ (Bus)</option>
-                  <option value="defensive">Phòng ngự</option>
-                  <option value="balanced">Cân bằng</option>
-                  <option value="positive">Chủ động</option>
-                  <option value="attacking">Tấn công tổng lực</option>
-                </select>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-1">Khối phòng ngự</span>
-                <select
-                  disabled={liveSession.finished}
-                  value={ins.outOfPossession.lineOfEngagement}
-                  onChange={(e) =>
-                    tweakLiveTactics({
-                      lineOfEngagement: e.target.value as 'low_block' | 'mid_block' | 'high_press',
-                    })
-                  }
-                  className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5"
-                >
-                  <option value="high_press">High Press</option>
-                  <option value="mid_block">Mid Block</option>
-                  <option value="low_block">Low Block</option>
-                </select>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-1">Khi mất bóng</span>
-                <select
-                  disabled={liveSession.finished}
-                  value={ins.inTransition.whenLost}
-                  onChange={(e) =>
-                    tweakLiveTactics({
-                      whenLost: e.target.value as 'counter_press' | 'regroup',
-                    })
-                  }
-                  className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5"
-                >
-                  <option value="counter_press">Counter-Press</option>
-                  <option value="regroup">Regroup</option>
-                </select>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-1">Vào bóng / Câu giờ</span>
-                <div className="flex gap-1.5">
-                  <select
-                    disabled={liveSession.finished}
-                    value={ins.outOfPossession.tackling}
-                    onChange={(e) =>
-                      tweakLiveTactics({
-                        tackling: e.target.value as 'stay_on_feet' | 'standard' | 'get_stuck_in',
-                      })
-                    }
-                    className="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1.5"
-                  >
-                    <option value="stay_on_feet">An toàn</option>
-                    <option value="standard">Thường</option>
-                    <option value="get_stuck_in">Rát</option>
-                  </select>
-                  <button
-                    disabled={liveSession.finished}
-                    onClick={() => tweakLiveTactics({ wasteTime: !userTeam.wasteTime })}
-                    className={`px-2 py-1 rounded border text-[10px] font-bold whitespace-nowrap cursor-pointer ${
-                      userTeam.wasteTime
-                        ? 'bg-amber-500 text-slate-950 border-amber-400'
-                        : 'bg-slate-950 text-slate-400 border-slate-700'
-                    }`}
-                    title="Câu giờ bóng chết"
-                  >
-                    Câu giờ
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Live 11-Player Quick Status & 1-Click Sub Picker */}
-            <div className="pt-3 border-t border-slate-800 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-emerald-400">Đội hình 11 người đang đá (Bấm để chọn thay)</span>
-                <span className="text-[10px] text-slate-500">Điểm • Thể lực</span>
-              </div>
-              <div className="max-h-[195px] overflow-y-auto pr-1 space-y-1">
-                {userTeam.tactics.startingXI.map((s) => {
-                  const p = playersById[s.playerId];
-                  const isRed = userTeam.redCardIds.includes(s.playerId);
-                  const isYellow = userTeam.yellowCards.includes(s.playerId);
-                  const stam = Math.round(userTeam.stamina[s.playerId] ?? 100);
-                  const rat = (userTeam.ratings[s.playerId] ?? 6.5).toFixed(1);
-                  const isPicked = selectedOutSlot === s.slotId;
-                  return (
-                    <button
-                      key={s.slotId}
-                      type="button"
-                      disabled={liveSession.finished || isRed || userTeam.subsUsed >= 5}
-                      onClick={() => setSelectedOutSlot(s.slotId)}
-                      className={`w-full px-2 py-1 rounded-md border flex items-center justify-between gap-2 text-left transition cursor-pointer disabled:opacity-45 ${
-                        isPicked
-                          ? 'bg-sky-500/20 border-sky-400 text-white'
-                          : 'bg-slate-950/75 border-slate-800 hover:border-slate-700 text-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="px-1 py-0.5 rounded bg-slate-800 text-[9px] font-bold text-emerald-400 w-7 text-center shrink-0">
-                          {s.label}
-                        </span>
-                        <span className="truncate font-medium">
-                          {p?.name.split(' ').slice(-1)[0] ?? ''}
-                        </span>
-                        {isYellow && <span title="Thẻ vàng">🟨</span>}
-                        {isRed && <span title="Thẻ đỏ">🟥</span>}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`font-bold text-[11px] ${
-                            Number(rat) >= 7.2
-                              ? 'text-emerald-400'
-                              : Number(rat) < 6.2
-                              ? 'text-rose-400'
-                              : 'text-slate-300'
-                          }`}
-                        >
-                          {rat}
-                        </span>
-                        <div className="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full ${
-                              stam >= 70 ? 'bg-emerald-500' : stam >= 50 ? 'bg-amber-400' : 'bg-rose-500'
-                            }`}
-                            style={{ width: `${stam}%` }}
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-400 w-7 text-right">{stam}%</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Live Substitutions */}
-            <div className="pt-3 border-t border-slate-800 space-y-2 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-sky-400">
-                <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>Thay người nhanh</span>
-              </div>
-              <select
-                disabled={liveSession.finished || userTeam.subsUsed >= 5}
-                value={selectedOutSlot}
-                onChange={(e) => setSelectedOutSlot(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5"
-              >
-                <option value="">-- Chọn cầu thủ ra sân --</option>
-                {userTeam.tactics.startingXI
-                  .filter((s) => !userTeam.redCardIds.includes(s.playerId))
-                  .map((s) => {
-                    const p = playersById[s.playerId];
-                    const stam = Math.round(userTeam.stamina[s.playerId] ?? 100);
-                    const yc = userTeam.yellowCards.includes(s.playerId) ? ' 🟨' : '';
-                    return (
-                      <option key={s.slotId} value={s.slotId}>
-                        [{s.label}] {p?.name} ({stam}% thể lực){yc}
-                      </option>
-                    );
-                  })}
-              </select>
-              <div className="flex gap-2">
-                <select
-                  disabled={liveSession.finished || userTeam.subsUsed >= 5}
-                  value={selectedInPlayer}
-                  onChange={(e) => setSelectedInPlayer(e.target.value)}
-                  className="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5"
-                >
-                  <option value="">-- Chọn cầu thủ dự bị vào --</option>
-                  {userTeam.tactics.substitutes.map((pid) => {
-                    const p = playersById[pid];
-                    return (
-                      <option key={pid} value={pid}>
-                        [{p?.position}] {p?.name} (CA {p?.ca})
-                      </option>
-                    );
-                  })}
-                </select>
-                <button
-                  disabled={liveSession.finished || !selectedOutSlot || !selectedInPlayer || userTeam.subsUsed >= 5}
-                  onClick={handleSub}
-                  className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold disabled:opacity-40 cursor-pointer shrink-0"
-                >
-                  Thay
-                </button>
-              </div>
-            </div>
-
-            {/* Touchline Shouts */}
-            <div className="pt-3 border-t border-slate-800">
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="flex items-center gap-1.5 font-semibold text-amber-400">
-                  <Megaphone className="w-3.5 h-3.5" />
-                  Hô ngoài đường biên
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  {shoutFeedback ?? (shoutCooldown > 0 ? `Hồi chiêu: ${shoutCooldown}'` : 'Sẵn sàng')}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ['encourage', 'Encourage'],
-                    ['demand_more', 'Demand More'],
-                    ['focus', 'Focus'],
-                    ['calm_down', 'Calm Down'],
-                    ['praise', 'Praise'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    disabled={liveSession.finished || shoutCooldown > 0}
-                    onClick={() => handleShout(key)}
-                    className="px-2.5 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs disabled:opacity-40 cursor-pointer"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <LiveTacticsPanel
+            visibleClassName={mobileMatchTab === 'tactics' ? 'block' : 'hidden xl:block'}
+            finished={liveSession.finished}
+            userTeam={userTeam}
+            playersById={playersById}
+            selectedOutSlot={selectedOutSlot}
+            selectedInPlayer={selectedInPlayer}
+            shoutCooldown={shoutCooldown}
+            shoutFeedback={shoutFeedback}
+            onSelectOutSlot={setSelectedOutSlot}
+            onSelectInPlayer={setSelectedInPlayer}
+            onSub={handleSub}
+            onShout={handleShout}
+            onTweakTactics={tweakLiveTactics}
+          />
 
           {/* Data Hub: Top Match Ratings & MOTM */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
-            <div className="flex items-center gap-1.5 font-bold text-sm text-amber-400">
-              <Award className="w-4 h-4" />
-              <span>Data Hub — Chấm điểm xuất sắc</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {topRatedPlayers.map((item, idx) => {
-                const p = playersById[item.id];
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 border ${
-                      idx === 0
-                        ? 'bg-amber-500/15 border-amber-500/40'
-                        : 'bg-slate-950/70 border-slate-800'
-                    }`}
-                  >
-                    <div className="truncate pr-1">
-                      <span className="font-semibold text-slate-100">
-                        {idx === 0 ? '★ ' : ''}
-                        {p?.name.split(' ').slice(-1)[0] ?? ''}
-                      </span>
-                      <span className="text-[10px] text-slate-400 block truncate">{item.clubName}</span>
-                    </div>
-                    <span className="font-black text-emerald-400">{item.rat.toFixed(1)}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <TopRatingsCard
+            visibleClassName={mobileMatchTab === 'stats' ? 'block' : 'hidden xl:block'}
+            topRatedPlayers={topRatedPlayers}
+            playersById={playersById}
+          />
         </div>
       </div>
     </div>

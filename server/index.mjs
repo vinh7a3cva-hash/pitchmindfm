@@ -71,6 +71,22 @@ export async function createAppServer(options = {}) {
     maxRequests: options.apiMaxRequests ?? 120,
   });
 
+  // Ephemeral Live PvP Invite Rooms (auto-expire after 30 min)
+  const liveRooms = new Map();
+  const ROOM_TTL_MS = 30 * 60 * 1000;
+  function pruneRooms() {
+    const now = Date.now();
+    for (const [code, room] of liveRooms.entries()) {
+      if (now - room.createdAt > ROOM_TTL_MS) liveRooms.delete(code);
+    }
+  }
+  function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = 'PM-';
+    for (let i = 0; i < 4; i++) out += chars[crypto.randomInt(0, chars.length)];
+    return out;
+  }
+
   function getSession(req) {
     const cookies = parseCookies(req.headers.cookie);
     let token = cookies['__Host-pm_session'] ?? cookies['pm_session'];
@@ -543,6 +559,103 @@ export async function createAppServer(options = {}) {
         );
         const squads = await storage.listPvpSquads(30);
         sendJson(res, 200, { ok: true, ...result, squads });
+        return;
+      }
+
+      // --- LIVE PVP INVITE ROOMS (Create / Join / Poll) ---
+      if (req.method === 'POST' && pathname === '/api/pvp/rooms') {
+        const session = getSession(req);
+        if (!session) {
+          sendJson(res, 401, { error: 'Vui lòng đăng nhập để tạo phòng PvP.' });
+          return;
+        }
+        if (!verifyCsrf(req, session)) {
+          sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
+          return;
+        }
+        pruneRooms();
+        const body = await readJsonBody(req, 64 * 1024);
+        const clubId = sanitizePlainText(body.clubId, 64, '');
+        const clubName = sanitizePlainText(body.clubName, 48, '');
+        if (!clubId || !clubName || !body.tactics) {
+          sendJson(res, 400, { error: 'Thiếu dữ liệu đội hình phòng PvP.' });
+          return;
+        }
+        let code = generateRoomCode();
+        while (liveRooms.has(code)) code = generateRoomCode();
+        const room = {
+          code,
+          status: 'waiting',
+          createdAt: Date.now(),
+          host: {
+            userId: session.userId,
+            username: session.username,
+            managerName: sanitizePlainText(body.managerName, 30, session.username),
+            clubId,
+            clubName,
+            formationId: sanitizePlainText(body.formationId, 32, '4-3-3 DM Wide'),
+            styleId: sanitizePlainText(body.styleId, 32, 'gegenpress'),
+            avgOvr: Math.max(50, Math.min(99, Math.round(Number(body.avgOvr) || 78))),
+            tactics: body.tactics,
+          },
+          guest: null,
+        };
+        liveRooms.set(code, room);
+        sendJson(res, 201, { ok: true, room });
+        return;
+      }
+
+      const roomJoinMatch = pathname.match(/^\/api\/pvp\/rooms\/(PM-[A-Z0-9]{4})\/join$/i);
+      if (req.method === 'POST' && roomJoinMatch) {
+        const session = getSession(req);
+        if (!session) {
+          sendJson(res, 401, { error: 'Vui lòng đăng nhập để vào phòng PvP.' });
+          return;
+        }
+        if (!verifyCsrf(req, session)) {
+          sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
+          return;
+        }
+        pruneRooms();
+        const code = roomJoinMatch[1].toUpperCase();
+        const room = liveRooms.get(code);
+        if (!room) {
+          sendJson(res, 404, { error: 'Không tìm thấy phòng hoặc phòng đã hết hạn.' });
+          return;
+        }
+        const body = await readJsonBody(req, 64 * 1024);
+        const clubId = sanitizePlainText(body.clubId, 64, '');
+        const clubName = sanitizePlainText(body.clubName, 48, '');
+        if (!clubId || !clubName || !body.tactics) {
+          sendJson(res, 400, { error: 'Thiếu dữ liệu đội hình.' });
+          return;
+        }
+        room.guest = {
+          userId: session.userId,
+          username: session.username,
+          managerName: sanitizePlainText(body.managerName, 30, session.username),
+          clubId,
+          clubName,
+          formationId: sanitizePlainText(body.formationId, 32, '4-3-3 DM Wide'),
+          styleId: sanitizePlainText(body.styleId, 32, 'gegenpress'),
+          avgOvr: Math.max(50, Math.min(99, Math.round(Number(body.avgOvr) || 78))),
+          tactics: body.tactics,
+        };
+        room.status = 'ready';
+        sendJson(res, 200, { ok: true, room });
+        return;
+      }
+
+      const roomGetMatch = pathname.match(/^\/api\/pvp\/rooms\/(PM-[A-Z0-9]{4})$/i);
+      if (req.method === 'GET' && roomGetMatch) {
+        pruneRooms();
+        const code = roomGetMatch[1].toUpperCase();
+        const room = liveRooms.get(code);
+        if (!room) {
+          sendJson(res, 404, { error: 'Phòng không tồn tại hoặc đã hết hạn.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, room });
         return;
       }
 

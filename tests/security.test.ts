@@ -543,6 +543,54 @@ test('Cross-Browser Bearer Auth, Compact Delta Cloud Save & Change Password work
     assert.equal(okPvp.status, 200);
     const okPvpJson = (await okPvp.json()) as { newElo: number; delta: number };
     assert.ok(okPvpJson.newElo > 1000 && okPvpJson.delta > 0);
+
+    // Live PvP Invite Room: create 6-char room code -> friend joins -> poll returns ready!
+    const createRoomRes = await fetch(`${base}/api/pvp/rooms`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({
+        managerName: 'Host Vinh',
+        clubId: 'club_mu',
+        clubName: 'Manchester United',
+        formationId: '4-3-3 DM Wide',
+        styleId: 'gegenpress',
+        avgOvr: 83,
+        tactics: { formationId: '4-3-3 DM Wide', startingXI: [] },
+      }),
+    });
+    assert.equal(createRoomRes.status, 201);
+    const createdRoom = (await createRoomRes.json()) as { room: { code: string; status: string } };
+    assert.match(createdRoom.room.code, /^PM-[A-Z0-9]{4}$/);
+    assert.equal(createdRoom.room.status, 'waiting');
+
+    const joinRoomRes = await fetch(`${base}/api/pvp/rooms/${createdRoom.room.code}/join`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({
+        managerName: 'Friend FC',
+        clubId: 'club_rm',
+        clubName: 'Real Madrid',
+        formationId: '4-2-3-1 Wide',
+        styleId: 'tiki_taka',
+        avgOvr: 87,
+        tactics: { formationId: '4-2-3-1 Wide', startingXI: [] },
+      }),
+    });
+    assert.equal(joinRoomRes.status, 200);
+    const joinedRoom = (await joinRoomRes.json()) as { room: { status: string; guest: { clubName: string } } };
+    assert.equal(joinedRoom.room.status, 'ready');
+    assert.equal(joinedRoom.room.guest.clubName, 'Real Madrid');
+
+    const pollRoomRes = await fetch(`${base}/api/pvp/rooms/${createdRoom.room.code}`);
+    assert.equal(pollRoomRes.status, 200);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await fs.rm(tmpDir, { recursive: true, force: true });

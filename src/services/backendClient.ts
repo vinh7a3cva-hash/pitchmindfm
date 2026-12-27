@@ -78,10 +78,18 @@ export interface PvpSquadEntry {
 
 const IS_REMOTE_API = API_BASE.startsWith('https://');
 
+let warmUpSent = false;
+/** Silently nudges Render Free Tier awake as soon as the app opens. */
+export function wakeBackendIfRemote(): void {
+  if (!IS_REMOTE_API || warmUpSent) return;
+  warmUpSent = true;
+  void fetch(`${API_BASE}/api/health`, { mode: 'cors' }).catch(() => {});
+}
+
 async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
-  timeoutMs = IS_REMOTE_API ? 25000 : 5000
+  timeoutMs = IS_REMOTE_API ? 40000 : 5000
 ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -126,7 +134,7 @@ export async function checkBackendHealth(): Promise<{ online: boolean; security?
   const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>(
     '/api/health',
     {},
-    IS_REMOTE_API ? 15000 : 1500
+    IS_REMOTE_API ? 35000 : 1500
   );
   return { online: res.ok && res.data?.status === 'ok', security: res.data?.security };
 }
@@ -312,4 +320,73 @@ export async function submitPvpResult(input: {
   return res.ok && res.data
     ? { ok: true, delta: res.data.delta, newElo: res.data.newElo, squads: res.data.squads }
     : { ok: false, error: res.error };
+}
+
+export interface LivePvpRoomPlayer {
+  userId: string;
+  username: string;
+  managerName: string;
+  clubId: string;
+  clubName: string;
+  formationId: string;
+  styleId: string;
+  avgOvr: number;
+  tactics: unknown;
+}
+
+export interface LivePvpRoom {
+  code: string;
+  status: 'waiting' | 'ready';
+  createdAt: number;
+  host: LivePvpRoomPlayer;
+  guest: LivePvpRoomPlayer | null;
+}
+
+export async function createLivePvpRoom(input: {
+  managerName: string;
+  clubId: string;
+  clubName: string;
+  formationId: string;
+  styleId: string;
+  avgOvr: number;
+  tactics: unknown;
+}): Promise<{ ok: boolean; room?: LivePvpRoom; error?: string }> {
+  const res = await apiFetch<{ ok: boolean; room: LivePvpRoom }>('/api/pvp/rooms', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.ok && res.data ? { ok: true, room: res.data.room } : { ok: false, error: res.error };
+}
+
+export async function joinLivePvpRoom(
+  code: string,
+  input: {
+    managerName: string;
+    clubId: string;
+    clubName: string;
+    formationId: string;
+    styleId: string;
+    avgOvr: number;
+    tactics: unknown;
+  }
+): Promise<{ ok: boolean; room?: LivePvpRoom; error?: string }> {
+  const cleanCode = code.trim().toUpperCase();
+  const res = await apiFetch<{ ok: boolean; room: LivePvpRoom }>(
+    `/api/pvp/rooms/${encodeURIComponent(cleanCode)}/join`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
+  );
+  return res.ok && res.data ? { ok: true, room: res.data.room } : { ok: false, error: res.error };
+}
+
+export async function getLivePvpRoom(
+  code: string
+): Promise<{ ok: boolean; room?: LivePvpRoom; error?: string }> {
+  const cleanCode = code.trim().toUpperCase();
+  const res = await apiFetch<{ ok: boolean; room: LivePvpRoom }>(
+    `/api/pvp/rooms/${encodeURIComponent(cleanCode)}`
+  );
+  return res.ok && res.data ? { ok: true, room: res.data.room } : { ok: false, error: res.error };
 }

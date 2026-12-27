@@ -59,6 +59,7 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [authSlowHint, setAuthSlowHint] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const latestSlot = saveSlots[0] ?? null;
@@ -106,11 +107,15 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
     e.preventDefault();
     setAuthError(null);
     setAuthBusy(true);
+    setAuthSlowHint(false);
+    const slowTimer = window.setTimeout(() => setAuthSlowHint(true), 3500);
     const res =
       authTab === 'register'
         ? await registerAccountSession(username, password)
         : await loginAccountSession(username, password);
+    window.clearTimeout(slowTimer);
     setAuthBusy(false);
+    setAuthSlowHint(false);
     if (!res.ok) {
       setAuthError(res.error ?? 'Không thể xác thực tài khoản.');
       return;
@@ -377,6 +382,12 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
                     )}
                   </span>
                 </div>
+
+                {authSlowHint && authBusy && (
+                  <div className="rounded-xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-400/45 text-amber-200 text-xs font-medium">
+                    Đang đánh thức máy chủ Cloud sau thời gian nghỉ (lần đầu có thể mất 20–35 giây, bạn chờ chút nhé)...
+                  </div>
+                )}
 
                 {authError && (
                   <div className="rounded-xl px-3.5 py-2.5 bg-rose-500/20 border border-rose-400/50 text-rose-200 text-xs font-semibold">

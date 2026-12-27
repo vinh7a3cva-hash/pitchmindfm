@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Cloud,
+  Copy,
   Crown,
+  KeyRound,
   Play,
   RefreshCw,
   Shield,
@@ -12,8 +14,12 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import {
+  createLivePvpRoom,
+  getLivePvpRoom,
+  joinLivePvpRoom,
   listPvpSquads,
   publishPvpSquad,
+  type LivePvpRoom,
   type PvpSquadEntry,
 } from '../services/backendClient';
 import { playSuccessChime, playUiClick } from '../engine/soundEngine';
@@ -34,10 +40,76 @@ export function PvPArenaView() {
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [liveRoom, setLiveRoom] = useState<LivePvpRoom | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [roomBusy, setRoomBusy] = useState(false);
 
   const userClub = userClubId ? clubsById[userClubId] : null;
   const userTactics = userClubId ? tacticsByClub[userClubId] : null;
   const isCloud = currentAccount?.mode === 'cloud';
+
+  // Poll Live PvP Room while waiting for friend to join
+  useEffect(() => {
+    if (!liveRoom || liveRoom.status === 'ready') return;
+    const id = window.setInterval(() => {
+      void getLivePvpRoom(liveRoom.code).then((res) => {
+        if (res.ok && res.room) {
+          setLiveRoom(res.room);
+          if (res.room.status === 'ready') playSuccessChime();
+        }
+      });
+    }, 2500);
+    return () => window.clearInterval(id);
+  }, [liveRoom]);
+
+  const handleCreateRoom = async () => {
+    if (!userClub || !userTactics || !isCloud) {
+      setFeedback({ ok: false, text: 'Cần đăng nhập tài khoản Cloud để tạo phòng mời bạn bè.' });
+      return;
+    }
+    setRoomBusy(true);
+    const res = await createLivePvpRoom({
+      managerName,
+      clubId: userClub.id,
+      clubName: userClub.name,
+      formationId: userTactics.formationId,
+      styleId: userTactics.styleId,
+      avgOvr: userClub.avgOvrTop11,
+      tactics: userTactics,
+    });
+    setRoomBusy(false);
+    if (res.ok && res.room) {
+      playSuccessChime();
+      setLiveRoom(res.room);
+      setFeedback({ ok: true, text: `Đã tạo phòng ${res.room.code}! Gửi mã này cho bạn bè để vào đấu trực tiếp.` });
+    } else {
+      setFeedback({ ok: false, text: res.error ?? 'Không thể tạo phòng PvP.' });
+    }
+  };
+
+  const handleJoinRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userClub || !userTactics || !isCloud || !joinCode.trim()) return;
+    setRoomBusy(true);
+    const res = await joinLivePvpRoom(joinCode, {
+      managerName,
+      clubId: userClub.id,
+      clubName: userClub.name,
+      formationId: userTactics.formationId,
+      styleId: userTactics.styleId,
+      avgOvr: userClub.avgOvrTop11,
+      tactics: userTactics,
+    });
+    setRoomBusy(false);
+    if (res.ok && res.room) {
+      playSuccessChime();
+      setLiveRoom(res.room);
+      setJoinCode('');
+      setFeedback({ ok: true, text: `Đã vào phòng ${res.room.code}! Sẵn sàng bấm Vào Trận 2D.` });
+    } else {
+      setFeedback({ ok: false, text: res.error ?? 'Mã phòng không đúng hoặc đã hết hạn.' });
+    }
+  };
 
   const loadArena = async () => {
     setLoading(true);
@@ -235,6 +307,121 @@ export function PvPArenaView() {
             {isCloud ? 'Kết nối Cloud PvP' : 'Chế độ Offline'}
           </div>
         </div>
+      </div>
+
+      {/* Live Invite Room Card (Challenge a Friend by 6-Char Room Code) */}
+      <div className="fm-surface rounded-2xl p-4 border-sky-500/35 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-bold text-sm text-sky-300">
+            <KeyRound className="w-4 h-4" />
+            <span>Phòng Đấu Bạn Bè (Mã mời trực tiếp)</span>
+          </div>
+          {!liveRoom && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={handleCreateRoom}
+                disabled={roomBusy || !isCloud}
+                className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer disabled:opacity-45"
+              >
+                + Tạo Phòng Mời
+              </button>
+              <form onSubmit={handleJoinRoom} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="Nhập mã (VD: PM-7K4X)"
+                  maxLength={7}
+                  className="w-40 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono uppercase focus:border-sky-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={roomBusy || !isCloud || joinCode.trim().length < 6}
+                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-45"
+                >
+                  Vào Phòng
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+
+        {liveRoom ? (
+          <div className="rounded-xl bg-slate-950/80 border border-sky-500/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 font-mono font-black text-sm tracking-wider">
+                  {liveRoom.code}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(liveRoom.code);
+                    setFeedback({ ok: true, text: `Đã sao chép mã phòng ${liveRoom.code}!` });
+                  }}
+                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                  title="Sao chép mã phòng"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    liveRoom.status === 'ready'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-300 animate-pulse'
+                  }`}
+                >
+                  {liveRoom.status === 'ready' ? 'Đủ 2 HLV — Sẵn sàng đá!' : 'Đang chờ bạn bè nhập mã...'}
+                </span>
+              </div>
+              <div className="text-slate-300">
+                <strong>{liveRoom.host.managerName}</strong> ({liveRoom.host.clubName} • {liveRoom.host.formationId})
+                {' '}vs{' '}
+                {liveRoom.guest ? (
+                  <>
+                    <strong>{liveRoom.guest.managerName}</strong> ({liveRoom.guest.clubName} • {liveRoom.guest.formationId})
+                  </>
+                ) : (
+                  <span className="text-slate-500">Đang chờ đối thủ...</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {liveRoom.status === 'ready' && liveRoom.guest && (
+                <button
+                  onClick={() => {
+                    const opp =
+                      liveRoom.host.userId === currentAccount?.userId ? liveRoom.guest! : liveRoom.host;
+                    playSuccessChime();
+                    startPvpMatch({
+                      userId: opp.userId,
+                      managerName: opp.managerName,
+                      clubId: opp.clubId,
+                      formationId: opp.formationId,
+                      styleId: (opp.styleId as TacticalStyleId) || 'gegenpress',
+                      tactics: (opp.tactics as Tactics | undefined) ?? undefined,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black inline-flex items-center gap-1.5 cursor-pointer shadow"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Vào Trận 2D Ngay
+                </button>
+              )}
+              <button
+                onClick={() => setLiveRoom(null)}
+                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+              >
+                Rời phòng
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-slate-400">
+            Tạo phòng để lấy mã 6 ký tự (VD: <code className="text-sky-300">PM-7K4X</code>) gửi cho bạn bè. Khi cả hai vào phòng, hệ thống tự đồng bộ đội hình &amp; chiến thuật 4 lớp của nhau để so tài trực tiếp trên sân 2D!
+          </p>
+        )}
       </div>
 
       {/* Opponents & ELO Ranking Table */}

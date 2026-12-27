@@ -9,6 +9,7 @@ import {
   logoutAccount,
   registerAccount,
   uploadCloudSave,
+  wakeBackendIfRemote,
   type CloudSlotSummary,
 } from './backendClient';
 import type { SaveSlotId } from '../store/persistence';
@@ -124,6 +125,7 @@ export async function restoreAccountSession(): Promise<{
   backendOnline: boolean;
   account: AccountProfile | null;
 }> {
+  wakeBackendIfRemote();
   const health = await checkBackendHealth();
   if (health.online) {
     const cloudUser = await getCurrentUser();
