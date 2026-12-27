@@ -36,10 +36,12 @@ export interface LeaderboardEntry {
   updatedAt: number;
 }
 
+const IS_REMOTE_API = API_BASE.startsWith('https://');
+
 async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
-  timeoutMs = 5000
+  timeoutMs = IS_REMOTE_API ? 25000 : 5000
 ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -77,12 +79,20 @@ async function apiFetch<T>(
 }
 
 export async function checkBackendHealth(): Promise<{ online: boolean; security?: Record<string, unknown> }> {
-  const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>('/api/health', {}, 1500);
+  const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>(
+    '/api/health',
+    {},
+    IS_REMOTE_API ? 12000 : 1500
+  );
   return { online: res.ok && res.data?.status === 'ok', security: res.data?.security };
 }
 
 export async function getCurrentUser(): Promise<CloudUser | null> {
-  const res = await apiFetch<{ user: CloudUser; csrfToken: string }>('/api/auth/me', {}, 2500);
+  const res = await apiFetch<{ user: CloudUser; csrfToken: string }>(
+    '/api/auth/me',
+    {},
+    IS_REMOTE_API ? 12000 : 2500
+  );
   if (res.ok && res.data) {
     cachedCsrfToken = res.data.csrfToken;
     return res.data.user;
