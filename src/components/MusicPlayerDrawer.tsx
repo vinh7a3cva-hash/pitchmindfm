@@ -16,6 +16,7 @@ import {
   getYoutubeSearchUrl,
   SOUNDTRACK_LIST,
   SPOTIFY_PLAYLISTS,
+  YOUTUBE_PLAYLISTS,
   type SoundtrackEdition,
 } from '../data/soundtracks';
 import { bgmEngine } from '../engine/bgmEngine';
@@ -27,22 +28,22 @@ interface MusicPlayerDrawerProps {
 }
 
 export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
-  const [mode, setMode] = useState<'spotify' | 'list'>('spotify');
-  const [spotifyEdition, setSpotifyEdition] = useState<SoundtrackEdition>('eF27');
+  const [mode, setMode] = useState<'youtube' | 'list'>('youtube');
+  const [edition, setEdition] = useState<SoundtrackEdition>('eF27');
   const [listFilter, setListFilter] = useState<'all' | SoundtrackEdition>('all');
   const [search, setSearch] = useState('');
   const [bgmState, setBgmState] = useState(() => bgmEngine.getState());
-  const [hasLoadedSpotify, setHasLoadedSpotify] = useState(false);
+  const [hasLoadedYoutube, setHasLoadedYoutube] = useState(false);
 
   useEscapeKey(onClose, open);
 
   useEffect(() => bgmEngine.subscribe(() => setBgmState(bgmEngine.getState())), []);
 
   useEffect(() => {
-    if (open && mode === 'spotify' && !hasLoadedSpotify) {
-      setHasLoadedSpotify(true);
+    if (open && mode === 'youtube' && !hasLoadedYoutube) {
+      setHasLoadedYoutube(true);
     }
-  }, [open, mode, hasLoadedSpotify]);
+  }, [open, mode, hasLoadedYoutube]);
 
   const filteredTracks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -57,10 +58,11 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
     });
   }, [listFilter, search]);
 
-  const activePlaylist = SPOTIFY_PLAYLISTS[spotifyEdition];
+  const activeYoutube = YOUTUBE_PLAYLISTS[edition];
+  const activeSpotify = SPOTIFY_PLAYLISTS[edition];
 
-  // Keep component mounted when Spotify has been opened so music NEVER cuts off on close!
-  if (!open && !hasLoadedSpotify && !bgmState.playing) return null;
+  // Keep component mounted when YouTube player has been opened so music NEVER cuts off on close!
+  if (!open && !hasLoadedYoutube && !bgmState.playing) return null;
 
   return (
     <div
@@ -108,17 +110,17 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
         <div className="px-4 pt-3 flex gap-2 text-xs">
           <button
             onClick={() => {
-              setMode('spotify');
-              setHasLoadedSpotify(true);
+              setMode('youtube');
+              setHasLoadedYoutube(true);
             }}
             className={`flex-1 py-2 rounded-xl font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              mode === 'spotify'
+              mode === 'youtube'
                 ? 'bg-emerald-600 text-white shadow'
                 : 'bg-slate-900 text-slate-300 border border-slate-800 hover:text-white'
             }`}
           >
             <Music className="w-3.5 h-3.5" />
-            <span>Spotify Gốc (eF26/27)</span>
+            <span>Phát Trọn Bài (eF26/27)</span>
           </button>
           <button
             onClick={() => setMode('list')}
@@ -135,15 +137,15 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {/* TAB 1: Official Spotify Embedded Playlist (stays mounted for continuous playback) */}
-          <div className={mode === 'spotify' ? 'space-y-3' : 'hidden'}>
+          {/* TAB 1: Full-Song YouTube Playlist Embed (NO 30-second preview limit!) */}
+          <div className={mode === 'youtube' ? 'space-y-3' : 'hidden'}>
             <div className="grid grid-cols-2 gap-2 text-xs">
               {(['eF27', 'eF26'] as const).map((ed) => (
                 <button
                   key={ed}
-                  onClick={() => setSpotifyEdition(ed)}
+                  onClick={() => setEdition(ed)}
                   className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${
-                    spotifyEdition === ed
+                    edition === ed
                       ? 'bg-emerald-500/20 border-emerald-400/60 text-white'
                       : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white'
                   }`}
@@ -152,37 +154,50 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
                     {ed === 'eF27' ? 'eFootball 2027' : 'eFootball 2026'}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-0.5">
-                    {ed === 'eF27' ? '28 bài • Mùa 26/27' : '25 bài • Mùa 25/26'}
+                    {ed === 'eF27' ? '28 bài Full • Tự chuyển bài' : '25 bài Full • Tự chuyển bài'}
                   </div>
                 </button>
               ))}
             </div>
 
-            {hasLoadedSpotify && (
-              <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+            {hasLoadedYoutube && (
+              <div className="rounded-xl overflow-hidden border border-slate-800 bg-black aspect-video">
                 <iframe
-                  key={activePlaylist.playlistId}
-                  title={activePlaylist.label}
-                  src={activePlaylist.embedUrl}
+                  key={activeYoutube.playlistId}
+                  title={activeYoutube.label}
+                  src={activeYoutube.embedUrl}
                   width="100%"
-                  height="380"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                  className="block w-full"
+                  height="100%"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  className="block w-full h-full"
                 />
               </div>
             )}
 
-            <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-              <span>Đóng bảng này nhạc Spotify vẫn phát nền liên tục!</span>
-              <a
-                href={activePlaylist.openUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-emerald-400 hover:text-emerald-300 font-semibold inline-flex items-center gap-1"
-              >
-                Mở Spotify <ExternalLink className="w-3 h-3" />
-              </a>
+            <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-[11px] text-slate-300 space-y-1.5">
+              <p>
+                Bấm nút <strong className="text-emerald-400">Play</strong> trên khung phát để nghe <strong>trọn vẹn cả bài</strong> (không giới hạn 30 giây). Bấm biểu tượng danh sách ở góc trên khung video để chọn nhanh từng bài, rồi đóng bảng này lại nhạc vẫn chạy nền xuyên suốt!
+              </p>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-800">
+                <a
+                  href={activeYoutube.openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-rose-400 hover:text-rose-300 font-semibold inline-flex items-center gap-1"
+                >
+                  Mở trên YouTube <ExternalLink className="w-3 h-3" />
+                </a>
+                <a
+                  href={activeSpotify.openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-400 hover:text-emerald-300 font-semibold inline-flex items-center gap-1"
+                >
+                  Mở trên Spotify <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
             </div>
           </div>
 

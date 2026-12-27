@@ -10,6 +10,28 @@ export interface SoundtrackItem {
   scale: 'major' | 'minor';
 }
 
+export const YOUTUBE_PLAYLISTS: Record<
+  SoundtrackEdition,
+  { label: string; subtitle: string; playlistId: string; embedUrl: string; openUrl: string }
+> = {
+  eF27: {
+    label: 'eFootball 2027 Full Soundtrack',
+    subtitle: '28 bài trọn vẹn • Tự động chuyển bài',
+    playlistId: 'PLoRRqymaurxdrmmoI29lsR0d_E1ONgaO3',
+    embedUrl:
+      'https://www.youtube-nocookie.com/embed/videoseries?list=PLoRRqymaurxdrmmoI29lsR0d_E1ONgaO3&rel=0',
+    openUrl: 'https://www.youtube.com/playlist?list=PLoRRqymaurxdrmmoI29lsR0d_E1ONgaO3',
+  },
+  eF26: {
+    label: 'eFootball 2026 Full Soundtrack',
+    subtitle: '25 bài trọn vẹn • Tự động chuyển bài',
+    playlistId: 'PLHyOaRryP0rZxdgxOTxC-2JzABzQZiQKL',
+    embedUrl:
+      'https://www.youtube-nocookie.com/embed/videoseries?list=PLHyOaRryP0rZxdgxOTxC-2JzABzQZiQKL&rel=0',
+    openUrl: 'https://www.youtube.com/playlist?list=PLHyOaRryP0rZxdgxOTxC-2JzABzQZiQKL',
+  },
+};
+
 export const SPOTIFY_PLAYLISTS: Record<
   SoundtrackEdition,
   { label: string; subtitle: string; playlistId: string; embedUrl: string; openUrl: string }
