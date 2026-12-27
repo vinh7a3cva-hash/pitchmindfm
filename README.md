@@ -3,7 +3,7 @@
 > **Live Demo:** https://pitchmind.vinhnp070124.workers.dev  
 > **Backend API Health:** https://pitchmind-fm-api.onrender.com/api/health
 
-**PitchMind FM** là web game quản lý bóng đá và mô phỏng chiến thuật 4 lớp lấy cảm hứng từ *Football Manager*, hỗ trợ **chơi & lưu tiến trình theo tài khoản trên đám mây (5 ô sự nghiệp/tài khoản)**, mô phỏng song song **11 giải VĐQG (214 CLB, 5.543 cầu thủ cập nhật 27/12/2026)** cùng thể thức **UEFA Champions League & Europa League Thụy Sĩ 36 đội**.
+**PitchMind** là web game quản lý bóng đá và mô phỏng chiến thuật 4 lớp độc lập (dự án cá nhân học tập & phi thương mại), hỗ trợ **chơi & lưu tiến trình theo tài khoản trên đám mây (5 ô sự nghiệp/tài khoản)**, mô phỏng song song **11 giải VĐQG (214 CLB, 5.543 cầu thủ cập nhật 27/12/2026)** cùng thể thức **Cúp châu Âu Thụy Sĩ 36 đội**.
 
 ---
 
@@ -56,3 +56,17 @@ npm run dev
 # Build bản Production
 npm run build
 ```
+
+---
+
+## Giấy phép & Tuyên bố Bản quyền (License & Legal Disclaimer)
+
+- **Mã nguồn (Source Code):** Phát hành theo giấy phép [MIT License](./LICENSE).
+- **Mục đích phi thương mại (Non-Commercial Notice):** Đây là dự án lập trình cá nhân phục vụ mục đích học tập, nghiên cứu thuật toán mô phỏng chiến thuật và trình diễn kỹ thuật web full-stack (**100% phi thương mại, không quảng cáo, không thu phí, không nạp tiền**).
+- **Quyền sở hữu trí tuệ & Nhãn hiệu (Trademarks & Third-Party Rights):**
+  - Dự án này là một sản phẩm độc lập, **không liên kết, không được tài trợ hay chứng thực** bởi FIFA, UEFA, FIFPro, EA Sports, SEGA / Sports Interactive hay bất kỳ giải đấu, câu lạc bộ hoặc tổ chức bóng đá nào.
+  - Kho mã nguồn này **không lưu trữ bất kỳ tệp hình ảnh bản quyền nào** (logo câu lạc bộ hay ảnh chân dung cầu thủ). Mọi tên riêng, nhãn hiệu và thương hiệu (nếu có xuất hiện dưới dạng dữ liệu tham chiếu) đều thuộc quyền sở hữu của các chủ sở hữu tương ứng.
+- **Yêu cầu gỡ bỏ (Takedown Policy):** Nếu bạn là chủ sở hữu bản quyền hoặc đại diện hợp pháp và mong muốn chỉnh sửa/gỡ bỏ bất kỳ dữ liệu tham chiếu nào khỏi dự án, vui lòng mở một GitHub Issue — tác giả cam kết xử lý và gỡ bỏ ngay lập tức.
+
+> **English Summary:** This repository is a strictly non-commercial, independent personal & educational software project with no monetization or affiliation with FIFA, UEFA, FIFPro, SEGA, EA Sports, or any football club/league. No copyrighted club logos or player portrait image files are hosted in this repository. All third-party names and trademarks belong to their respective owners. Rights holders may request immediate removal or anonymization via GitHub Issues.
+
