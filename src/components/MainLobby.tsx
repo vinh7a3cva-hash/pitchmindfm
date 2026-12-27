@@ -9,6 +9,7 @@ import {
   Globe2,
   LogIn,
   LogOut,
+  Music,
   Play,
   Plus,
   Shield,
@@ -30,10 +31,11 @@ import { CloudSyncModal } from './CloudSyncModal';
 export type CareerPresetMode = 'all' | 'elite' | 'rebuild' | 'underdog';
 
 interface MainLobbyProps {
+  onOpenMusic?: () => void;
   onOpenClubSelect: (preset: CareerPresetMode, preselectClubId?: string, targetSlotId?: SaveSlotId) => void;
 }
 
-export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
+export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
   const {
     leagues,
     clubsById,
@@ -140,6 +142,19 @@ export function MainLobby({ onOpenClubSelect }: MainLobbyProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {onOpenMusic && (
+            <button
+              onClick={() => {
+                playUiClick();
+                onOpenMusic();
+              }}
+              className="px-3 py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900/85 border border-indigo-500/45 text-indigo-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              title="Mở danh sách 53 bài nhạc nền eFootball 26 & 27"
+            >
+              <Music className="w-3.5 h-3.5 text-indigo-300" />
+              <span>Nhạc eF26/27</span>
+            </button>
+          )}
           <button
             onClick={toggleSound}
             className="px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"

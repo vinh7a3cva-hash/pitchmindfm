@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Music,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -37,6 +38,7 @@ import { MainLobby, type CareerPresetMode } from './components/MainLobby';
 import { OverviewHub } from './components/OverviewHub';
 import { ClubBadge } from './components/MediaBadges';
 import { CloudSyncModal } from './components/CloudSyncModal';
+import { MusicPlayerDrawer } from './components/MusicPlayerDrawer';
 
 // Code-split heavy views via React.lazy for fast initial load!
 const TacticsBoard = lazy(() => import('./components/TacticsBoard').then((m) => ({ default: m.TacticsBoard })));
@@ -114,6 +116,7 @@ export function App() {
   const [targetSlotId, setTargetSlotId] = useState<SaveSlotId>('slot_1');
   const { soundOn, toggleSound } = useSoundToggle();
   const [showCloudModal, setShowCloudModal] = useState(false);
+  const [showMusicDrawer, setShowMusicDrawer] = useState(false);
 
   useEffect(() => {
     loadDatabase();
@@ -225,14 +228,18 @@ export function App() {
       );
     }
     return (
-      <MainLobby
-        onOpenClubSelect={(preset, clubId, slotId) => {
-          setClubSelectPreset(preset);
-          setPreselectClubId(clubId);
-          if (slotId) setTargetSlotId(slotId);
-          setLobbyScreen('club_select');
-        }}
-      />
+      <>
+        <MainLobby
+          onOpenMusic={() => setShowMusicDrawer(true)}
+          onOpenClubSelect={(preset, clubId, slotId) => {
+            setClubSelectPreset(preset);
+            setPreselectClubId(clubId);
+            if (slotId) setTargetSlotId(slotId);
+            setLobbyScreen('club_select');
+          }}
+        />
+        <MusicPlayerDrawer open={showMusicDrawer} onClose={() => setShowMusicDrawer(false)} />
+      </>
     );
   }
 
@@ -497,6 +504,18 @@ export function App() {
               <span className="hidden md:inline">@{currentAccount.username}</span>
             </button>
             <button
+              onClick={() => {
+                playUiClick();
+                setShowMusicDrawer(true);
+              }}
+              className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-indigo-950/75 hover:bg-indigo-900/80 border border-indigo-500/40 text-indigo-200 hover:text-white inline-flex items-center gap-1.5 font-semibold cursor-pointer transition"
+              title="Nhạc nền eFootball 26 & 27 (53 bài + Spotify)"
+              aria-label="Mở trình phát nhạc nền"
+            >
+              <Music className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-indigo-300" />
+              <span className="hidden xl:inline">Nhạc eF26/27</span>
+            </button>
+            <button
               onClick={toggleSound}
               className="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white cursor-pointer transition"
               title={soundOn ? 'Tắt âm thanh sân đấu & UI' : 'Bật âm thanh sân đấu & UI'}
@@ -630,6 +649,7 @@ export function App() {
       </nav>
 
       {showCloudModal && <CloudSyncModal onClose={() => setShowCloudModal(false)} />}
+      <MusicPlayerDrawer open={showMusicDrawer} onClose={() => setShowMusicDrawer(false)} />
     </div>
   );
 }
