@@ -805,13 +805,23 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     const player = nextPlayers[playerId];
     if (!seller || !player || player.clubId !== userClubId) return;
 
-    // Pick a realistic AI buyer
-    const buyer = Object.values(nextClubs).find(
-      (c) => c.id !== userClubId && c.reputation >= Math.max(40, player.ca - 15)
+    // Pick a realistic AI buyer randomly from matching-tier clubs that can afford the player
+    const estFee = Math.round((player.marketValueEur * (0.88 + Math.random() * 0.16)) / 100_000) * 100_000;
+    const allOthers = Object.values(nextClubs).filter((c) => c.id !== userClubId);
+    let candidates = allOthers.filter(
+      (c) =>
+        c.reputation >= Math.max(45, player.ca - 10) &&
+        c.reputation <= Math.min(99, player.ca + 12) &&
+        (c.transferBudgetEur >= estFee * 0.45 || c.balanceEur >= estFee * 0.7)
     );
+    if (candidates.length === 0) {
+      candidates = allOthers.filter((c) => c.reputation >= Math.max(40, player.ca - 15));
+    }
+    if (candidates.length === 0) candidates = allOthers;
+    const buyer = candidates[Math.floor(Math.random() * candidates.length)];
     if (!buyer) return;
 
-    const fee = Math.round((player.marketValueEur * 0.9) / 100_000) * 100_000;
+    const fee = Math.max(200_000, estFee);
     seller.balanceEur += fee;
     seller.transferBudgetEur += Math.round(fee * 0.85);
     buyer.balanceEur -= fee;
