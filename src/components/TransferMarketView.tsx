@@ -43,6 +43,7 @@ export function TransferMarketView() {
   const [posFilter, setPosFilter] = useState('ALL');
   const [maxAge, setMaxAge] = useState(35);
   const [minCa, setMinCa] = useState(72);
+  const [sortBy, setSortBy] = useState<'ca_desc' | 'value_desc' | 'value_asc' | 'pa_desc' | 'age_asc'>('ca_desc');
 
   // 2-Step Negotiation Modal State
   const [inspectPlayer, setInspectPlayer] = useState<Player | null>(null);
@@ -76,9 +77,15 @@ export function TransferMarketView() {
       .filter((p) =>
         q === '' ? true : p.name.toLowerCase().includes(q) || p.clubName.toLowerCase().includes(q)
       )
-      .sort((a, b) => b.ca - a.ca)
+      .sort((a, b) => {
+        if (sortBy === 'value_desc') return b.marketValueEur - a.marketValueEur || b.ca - a.ca;
+        if (sortBy === 'value_asc') return a.marketValueEur - b.marketValueEur || b.ca - a.ca;
+        if (sortBy === 'pa_desc') return b.pa - a.pa || b.ca - a.ca;
+        if (sortBy === 'age_asc') return a.age - b.age || b.ca - a.ca;
+        return b.ca - a.ca || b.marketValueEur - a.marketValueEur;
+      })
       .slice(0, 60);
-  }, [playersById, userClubId, query, posFilter, maxAge, minCa]);
+  }, [playersById, userClubId, query, posFilter, maxAge, minCa, sortBy]);
 
   const userSquad = useMemo(() => {
     if (!userClubId) return [];
@@ -273,7 +280,7 @@ export function TransferMarketView() {
       {/* Sub-tab 1: Scout & Buy */}
       {subTab === 'market' && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
@@ -297,6 +304,18 @@ export function TransferMarketView() {
               <option value="AM">Tiền vệ công (AM)</option>
               <option value="W">Chạy cánh (W)</option>
               <option value="ST">Tiền đạo (ST)</option>
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="bg-slate-950 border border-emerald-500/40 rounded-lg px-3 py-2 text-emerald-300 font-semibold"
+              aria-label="Sắp xếp cầu thủ"
+            >
+              <option value="ca_desc">Xếp: Chỉ số (Cao → Thấp)</option>
+              <option value="value_desc">Xếp: Giá trị (Cao → Thấp)</option>
+              <option value="value_asc">Xếp: Giá trị (Thấp → Cao)</option>
+              <option value="pa_desc">Xếp: Tiềm năng PA (Cao → Thấp)</option>
+              <option value="age_asc">Xếp: Tuổi (Trẻ → Già)</option>
             </select>
             <div className="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">
               <span className="text-slate-400 whitespace-nowrap">Tuổi ≤ {maxAge}</span>
@@ -329,10 +348,34 @@ export function TransferMarketView() {
                   <th className="py-2 pr-3">Cầu thủ</th>
                   <th className="py-2 pr-3">CLB</th>
                   <th className="py-2 pr-3">Vị trí & Lối chơi</th>
-                  <th className="py-2 pr-3">Tuổi</th>
-                  <th className="py-2 pr-3">CA / PA</th>
+                  <th className="py-2 pr-3">
+                    <button
+                      type="button"
+                      onClick={() => setSortBy('age_asc')}
+                      className={`cursor-pointer hover:text-white ${sortBy === 'age_asc' ? 'text-emerald-400 font-bold' : ''}`}
+                    >
+                      Tuổi {sortBy === 'age_asc' ? '↑' : ''}
+                    </button>
+                  </th>
+                  <th className="py-2 pr-3">
+                    <button
+                      type="button"
+                      onClick={() => setSortBy(sortBy === 'ca_desc' ? 'pa_desc' : 'ca_desc')}
+                      className={`cursor-pointer hover:text-white ${sortBy === 'ca_desc' || sortBy === 'pa_desc' ? 'text-emerald-400 font-bold' : ''}`}
+                    >
+                      CA / PA {sortBy === 'ca_desc' ? '↓' : sortBy === 'pa_desc' ? '★' : ''}
+                    </button>
+                  </th>
                   <th className="py-2 pr-3">Mùa trước (Tr / B / KT)</th>
-                  <th className="py-2 pr-3">Giá trị</th>
+                  <th className="py-2 pr-3">
+                    <button
+                      type="button"
+                      onClick={() => setSortBy(sortBy === 'value_desc' ? 'value_asc' : 'value_desc')}
+                      className={`cursor-pointer hover:text-white ${sortBy === 'value_desc' || sortBy === 'value_asc' ? 'text-emerald-400 font-bold' : ''}`}
+                    >
+                      Giá trị {sortBy === 'value_desc' ? '↓' : sortBy === 'value_asc' ? '↑' : ''}
+                    </button>
+                  </th>
                   <th className="py-2 text-right">Hành động</th>
                 </tr>
               </thead>
