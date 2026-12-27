@@ -123,7 +123,7 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
             </div>
             <div className="min-w-0">
               <h2 className="font-black text-sm text-white truncate">
-                Nhạc Nền (eFootball 26 &amp; 27)
+                Nhạc Nền Sân Đấu
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
                 53 ca khúc trọn bài • Đóng bảng nhạc vẫn phát nền
@@ -162,12 +162,12 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
               <div className="flex items-center gap-1.5">
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] font-black shrink-0 ${
-                    currentTrack.edition === 'eF27'
+                    currentTrack.edition === 'playlist_1'
                       ? 'bg-emerald-500/20 text-emerald-300'
                       : 'bg-indigo-500/20 text-indigo-300'
                   }`}
                 >
-                  {currentTrack.edition}
+                  {currentTrack.edition === 'playlist_1' ? 'Playlist 1' : 'Playlist 2'}
                 </span>
                 <span className="font-bold text-xs text-white truncate">
                   {currentTrack.title}
@@ -213,8 +213,8 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
             {(
               [
                 ['all', `Tất cả (${SOUNDTRACK_LIST.length})`],
-                ['eF27', 'eFootball 27 (28)'],
-                ['eF26', 'eFootball 26 (25)'],
+                ['playlist_1', 'Playlist 1 (28)'],
+                ['playlist_2', 'Playlist 2 (25)'],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -279,12 +279,12 @@ export function MusicPlayerDrawer({ open, onClose }: MusicPlayerDrawerProps) {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span
                     className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
-                      t.edition === 'eF27'
+                      t.edition === 'playlist_1'
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : 'bg-indigo-500/20 text-indigo-300'
                     }`}
                   >
-                    {t.edition}
+                    {t.edition === 'playlist_1' ? 'P1' : 'P2'}
                   </span>
                   <a
                     href={`https://www.youtube.com/watch?v=${t.youtubeId}`}
