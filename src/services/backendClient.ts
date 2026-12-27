@@ -58,6 +58,24 @@ export interface LeaderboardEntry {
   updatedAt: number;
 }
 
+export interface PvpSquadEntry {
+  userId: string;
+  username: string;
+  managerName: string;
+  clubId: string;
+  clubName: string;
+  formationId: string;
+  styleId: string;
+  avgOvr: number;
+  elo: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  tactics: unknown;
+  updatedAt: number;
+  isAiBoss?: boolean;
+}
+
 const IS_REMOTE_API = API_BASE.startsWith('https://');
 
 async function apiFetch<T>(
@@ -245,4 +263,47 @@ export async function submitLeaderboard(input: {
     body: JSON.stringify(input),
   });
   return res.ok && res.data ? { ok: true, entries: res.data.entries } : { ok: false, error: res.error };
+}
+
+export async function listPvpSquads(): Promise<PvpSquadEntry[]> {
+  const res = await apiFetch<{ squads: PvpSquadEntry[] }>('/api/pvp/squads');
+  return res.ok && res.data ? res.data.squads : [];
+}
+
+export async function publishPvpSquad(input: {
+  managerName: string;
+  clubId: string;
+  clubName: string;
+  formationId: string;
+  styleId: string;
+  avgOvr: number;
+  tactics: unknown;
+}): Promise<{ ok: boolean; squad?: PvpSquadEntry; squads?: PvpSquadEntry[]; error?: string }> {
+  const res = await apiFetch<{ ok: boolean; squad: PvpSquadEntry; squads: PvpSquadEntry[] }>(
+    '/api/pvp/squad',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
+  );
+  return res.ok && res.data
+    ? { ok: true, squad: res.data.squad, squads: res.data.squads }
+    : { ok: false, error: res.error };
+}
+
+export async function submitPvpResult(input: {
+  opponentUserId: string;
+  challengerGoals: number;
+  opponentGoals: number;
+}): Promise<{ ok: boolean; delta?: number; newElo?: number; squads?: PvpSquadEntry[]; error?: string }> {
+  const res = await apiFetch<{ ok: boolean; delta: number; newElo: number; squads: PvpSquadEntry[] }>(
+    '/api/pvp/result',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
+  );
+  return res.ok && res.data
+    ? { ok: true, delta: res.data.delta, newElo: res.data.newElo, squads: res.data.squads }
+    : { ok: false, error: res.error };
 }

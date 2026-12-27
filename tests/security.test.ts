@@ -490,6 +490,58 @@ test('Cross-Browser Bearer Auth, Compact Delta Cloud Save & Change Password work
       body: JSON.stringify({ username: 'acevinh_test', password: 'NewStrongPassword99!' }),
     });
     assert.equal(loginNewRes.status, 200);
+
+    // Online PvP Tactical Arena: publish squad, list squads, submit match result & verify ELO update
+    const pubRes = await fetch(`${base}/api/pvp/squad`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({
+        managerName: 'Coach Vinh',
+        clubId: 'club_mu',
+        clubName: 'Manchester United',
+        formationId: '4-3-3 DM Wide',
+        styleId: 'gegenpress',
+        avgOvr: 84,
+        tactics: { formationId: '4-3-3 DM Wide', startingXI: [] },
+      }),
+    });
+    assert.equal(pubRes.status, 200);
+
+    const pvpListRes = await fetch(`${base}/api/pvp/squads`);
+    assert.equal(pvpListRes.status, 200);
+    const pvpList = (await pvpListRes.json()) as { squads: { clubName: string; elo: number }[] };
+    assert.equal(pvpList.squads.length, 1);
+    assert.equal(pvpList.squads[0].elo, 1000);
+
+    // Anti-cheat rejects impossible PvP score (99 goals)
+    const badPvp = await fetch(`${base}/api/pvp/result`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({ opponentUserId: 'ai_boss_0', challengerGoals: 99, opponentGoals: 0 }),
+    });
+    assert.equal(badPvp.status, 400);
+
+    // Legit PvP win increases ELO > 1000
+    const okPvp = await fetch(`${base}/api/pvp/result`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login2.sessionToken}`,
+        'X-CSRF-Token': login2.csrfToken,
+      },
+      body: JSON.stringify({ opponentUserId: 'ai_boss_0', challengerGoals: 2, opponentGoals: 1 }),
+    });
+    assert.equal(okPvp.status, 200);
+    const okPvpJson = (await okPvp.json()) as { newElo: number; delta: number };
+    assert.ok(okPvpJson.newElo > 1000 && okPvpJson.delta > 0);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await fs.rm(tmpDir, { recursive: true, force: true });

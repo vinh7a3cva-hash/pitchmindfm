@@ -17,6 +17,7 @@ import {
   Save,
   ShieldCheck,
   Sliders,
+  Swords,
   Trophy,
   Users,
   Volume2,
@@ -47,6 +48,7 @@ const TransferMarketView = lazy(() => import('./components/TransferMarketView').
 const LeagueTableView = lazy(() => import('./components/LeagueTableView').then((m) => ({ default: m.LeagueTableView })));
 const CupsView = lazy(() => import('./components/CupsView').then((m) => ({ default: m.CupsView })));
 const StaffFinanceView = lazy(() => import('./components/StaffFinanceView').then((m) => ({ default: m.StaffFinanceView })));
+const PvPArenaView = lazy(() => import('./components/PvPArenaView').then((m) => ({ default: m.PvPArenaView })));
 const MatchDayView = lazy(() => import('./components/MatchDayView').then((m) => ({ default: m.MatchDayView })));
 
 function TabFallback() {
@@ -69,6 +71,7 @@ const TAB_TITLES: Record<ActiveTab, string> = {
   league: 'Bảng xếp hạng Giải VĐQG',
   cups: 'Cúp C1, C2 Thụy Sĩ & Phòng Truyền thống',
   staff: 'Ban huấn luyện, FFP & Thị trường Việc làm',
+  pvp: 'Đấu trường PvP Chiến thuật (Online ELO)',
   matchday: 'Sân đấu 2D Trực tiếp',
 };
 
@@ -160,7 +163,7 @@ export function App() {
         label:
           uclM.phase === 'league'
             ? `Đá C1 Lượt ${uclM.matchday ?? 1}/8`
-            : `Đá C1 (${uclM.roundName})`,
+            : `Đá C1 (${uclM.roundName}${uclM.leg ? ` - Lượt ${uclM.leg === 1 ? 'đi' : 'về'}` : ''})`,
       };
     }
     const uelM = uel?.matches.find(
@@ -178,7 +181,7 @@ export function App() {
         label:
           uelM.phase === 'league'
             ? `Đá C2 Lượt ${uelM.matchday ?? 1}/8`
-            : `Đá C2 (${uelM.roundName})`,
+            : `Đá C2 (${uelM.roundName}${uelM.leg ? ` - Lượt ${uelM.leg === 1 ? 'đi' : 'về'}` : ''})`,
       };
     }
     const domM = domesticCup?.matches.find(
@@ -263,6 +266,7 @@ export function App() {
         { id: 'league', label: 'Bảng xếp hạng', icon: Trophy },
         { id: 'cups', label: 'Cúp C1, C2 & QG', icon: Award },
         { id: 'transfers', label: 'Chuyển nhượng & Scout', icon: ArrowRightLeft, badge: pendingBidCount },
+        { id: 'pvp', label: 'Đấu trường PvP', icon: Swords },
       ],
     },
   ];
@@ -567,6 +571,7 @@ export function App() {
             {activeTab === 'league' && <LeagueTableView />}
             {activeTab === 'cups' && <CupsView />}
             {activeTab === 'staff' && <StaffFinanceView />}
+            {activeTab === 'pvp' && <PvPArenaView />}
             {activeTab === 'matchday' && <MatchDayView />}
           </Suspense>
         </main>

@@ -453,6 +453,89 @@ export async function createAppServer(options = {}) {
         return;
       }
 
+      // --- ONLINE PVP TACTICAL ARENA ---
+      if (req.method === 'GET' && pathname === '/api/pvp/squads') {
+        const squads = typeof storage.listPvpSquads === 'function' ? await storage.listPvpSquads(30) : [];
+        sendJson(res, 200, { squads });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/pvp/squad') {
+        const session = getSession(req);
+        if (!session) {
+          sendJson(res, 401, { error: 'Vui lòng đăng nhập để đăng ký đội hình PvP.' });
+          return;
+        }
+        if (!verifyCsrf(req, session)) {
+          sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
+          return;
+        }
+        const body = await readJsonBody(req, 64 * 1024);
+        const clubId = sanitizePlainText(body.clubId, 64, '');
+        const clubName = sanitizePlainText(body.clubName, 48, '');
+        const managerName = sanitizePlainText(body.managerName, 30, session.username);
+        const formationId = sanitizePlainText(body.formationId, 32, '4-3-3 DM Wide');
+        const styleId = sanitizePlainText(body.styleId, 32, 'gegenpress');
+        const avgOvr = Number(body.avgOvr);
+        const tactics = body.tactics;
+
+        if (!clubId || !clubName || !tactics || typeof tactics !== 'object' || !Array.isArray(tactics.startingXI)) {
+          sendJson(res, 400, { error: 'Dữ liệu đội hình PvP không hợp lệ.' });
+          return;
+        }
+        const safeOvr = Number.isFinite(avgOvr) ? Math.max(50, Math.min(99, Math.round(avgOvr))) : 78;
+        const squad = await storage.upsertPvpSquad({
+          userId: session.userId,
+          username: session.username,
+          managerName,
+          clubId,
+          clubName,
+          formationId,
+          styleId,
+          avgOvr: safeOvr,
+          tactics,
+        });
+        const squads = await storage.listPvpSquads(30);
+        sendJson(res, 200, { ok: true, squad, squads });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/pvp/result') {
+        const session = getSession(req);
+        if (!session) {
+          sendJson(res, 401, { error: 'Chưa đăng nhập.' });
+          return;
+        }
+        if (!verifyCsrf(req, session)) {
+          sendJson(res, 403, { error: 'Xác thực CSRF thất bại.' });
+          return;
+        }
+        const body = await readJsonBody(req, 16 * 1024);
+        const opponentUserId = sanitizePlainText(body.opponentUserId, 64, '');
+        const challengerGoals = Number(body.challengerGoals);
+        const opponentGoals = Number(body.opponentGoals);
+        if (
+          !Number.isInteger(challengerGoals) ||
+          !Number.isInteger(opponentGoals) ||
+          challengerGoals < 0 ||
+          challengerGoals > 15 ||
+          opponentGoals < 0 ||
+          opponentGoals > 15
+        ) {
+          sendJson(res, 400, { error: 'Tỷ số PvP không hợp lệ.' });
+          return;
+        }
+        const result = await storage.recordPvpResult(
+          session.userId,
+          opponentUserId,
+          challengerGoals,
+          opponentGoals
+        );
+        const squads = await storage.listPvpSquads(30);
+        sendJson(res, 200, { ok: true, ...result, squads });
+        return;
+      }
+
       sendJson(res, 404, { error: 'Endpoint không tồn tại.' });
     } catch (err) {
       const code = err?.statusCode ?? 500;

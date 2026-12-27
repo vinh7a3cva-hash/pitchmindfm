@@ -407,6 +407,18 @@ export function CupsView() {
                                 : 'bg-slate-950/70 border-slate-800'
                             }`}
                           >
+                            {m.leg && (
+                              <div className="flex items-center justify-between text-[10px] text-slate-400 pb-0.5 border-b border-slate-800/70">
+                                <span className="font-bold text-sky-300">
+                                  {m.leg === 1 ? 'Lượt đi' : 'Lượt về'} • T{m.week}
+                                </span>
+                                {m.aggregateScore && (
+                                  <span className="text-emerald-300 font-bold">
+                                    Tổng: {m.aggregateScore}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             <div className="flex items-center justify-between">
                               <span
                                 className={`truncate ${

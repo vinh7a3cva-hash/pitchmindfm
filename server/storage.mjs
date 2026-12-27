@@ -25,6 +25,7 @@ async function atomicWriteJson(filePath, data) {
 function createLocalDiskStorage(dataDir) {
   const usersFile = path.join(dataDir, 'users.json');
   const leaderboardFile = path.join(dataDir, 'leaderboard.json');
+  const pvpFile = path.join(dataDir, 'pvp_squads.json');
 
   return {
     mode: 'local_disk',
@@ -94,6 +95,57 @@ function createLocalDiskStorage(dataDir) {
       const trimmed = filtered.slice(0, 100);
       await atomicWriteJson(leaderboardFile, trimmed);
       return trimmed.slice(0, 50);
+    },
+
+    async listPvpSquads(limit = 30) {
+      const list = await readJsonFile(pvpFile, []);
+      const arr = Array.isArray(list) ? list : [];
+      arr.sort((a, b) => (b.elo ?? 1000) - (a.elo ?? 1000) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+      return arr.slice(0, limit);
+    },
+
+    async upsertPvpSquad(record) {
+      const list = await readJsonFile(pvpFile, []);
+      const arr = Array.isArray(list) ? list : [];
+      const existing = arr.find((x) => x.userId === record.userId);
+      const merged = {
+        ...record,
+        elo: existing?.elo ?? 1000,
+        wins: existing?.wins ?? 0,
+        draws: existing?.draws ?? 0,
+        losses: existing?.losses ?? 0,
+        updatedAt: Date.now(),
+      };
+      const next = [merged, ...arr.filter((x) => x.userId !== record.userId)];
+      await atomicWriteJson(pvpFile, next);
+      return merged;
+    },
+
+    async recordPvpResult(challengerUserId, opponentUserId, challengerGoals, opponentGoals) {
+      const list = await readJsonFile(pvpFile, []);
+      const arr = Array.isArray(list) ? list : [];
+      const ch = arr.find((x) => x.userId === challengerUserId);
+      const op = arr.find((x) => x.userId === opponentUserId);
+      const chElo = ch?.elo ?? 1000;
+      const opElo = op?.elo ?? 1000;
+      const expectedCh = 1 / (1 + Math.pow(10, (opElo - chElo) / 400));
+      const actualCh = challengerGoals > opponentGoals ? 1 : challengerGoals === opponentGoals ? 0.5 : 0;
+      const delta = Math.round(32 * (actualCh - expectedCh));
+      if (ch) {
+        ch.elo = Math.max(400, chElo + delta);
+        if (actualCh === 1) ch.wins = (ch.wins ?? 0) + 1;
+        else if (actualCh === 0.5) ch.draws = (ch.draws ?? 0) + 1;
+        else ch.losses = (ch.losses ?? 0) + 1;
+        ch.updatedAt = Date.now();
+      }
+      if (op && opponentUserId !== challengerUserId) {
+        op.elo = Math.max(400, opElo - delta);
+        if (actualCh === 0) op.wins = (op.wins ?? 0) + 1;
+        else if (actualCh === 0.5) op.draws = (op.draws ?? 0) + 1;
+        else op.losses = (op.losses ?? 0) + 1;
+      }
+      await atomicWriteJson(pvpFile, arr);
+      return { delta, newElo: ch?.elo ?? chElo + delta };
     },
   };
 }
@@ -284,6 +336,113 @@ export function createSupabaseStorage(supabaseUrl, serviceKey, fetchImpl = globa
         }),
       });
       return this.getLeaderboard(50);
+    },
+
+    async listPvpSquads(limit = 30) {
+      try {
+        const rows = await sbRequest(
+          `pm_pvp_squads?select=user_id,username,manager_name,club_id,club_name,formation_id,style_id,avg_ovr,elo,wins,draws,losses,tactics,updated_at&order=elo.desc&limit=${limit}`
+        );
+        if (!Array.isArray(rows)) return [];
+        return rows.map((r) => ({
+          userId: r.user_id,
+          username: r.username,
+          managerName: r.manager_name,
+          clubId: r.club_id,
+          clubName: r.club_name,
+          formationId: r.formation_id,
+          styleId: r.style_id,
+          avgOvr: Number(r.avg_ovr),
+          elo: Number(r.elo),
+          wins: Number(r.wins),
+          draws: Number(r.draws),
+          losses: Number(r.losses),
+          tactics: r.tactics,
+          updatedAt: Number(r.updated_at),
+        }));
+      } catch {
+        return [];
+      }
+    },
+
+    async upsertPvpSquad(record) {
+      const existingRows = await sbRequest(
+        `pm_pvp_squads?user_id=eq.${encodeURIComponent(record.userId)}&select=elo,wins,draws,losses&limit=1`
+      ).catch(() => []);
+      const ex = Array.isArray(existingRows) ? existingRows[0] : null;
+      const merged = {
+        ...record,
+        elo: ex ? Number(ex.elo) : 1000,
+        wins: ex ? Number(ex.wins) : 0,
+        draws: ex ? Number(ex.draws) : 0,
+        losses: ex ? Number(ex.losses) : 0,
+        updatedAt: Date.now(),
+      };
+      await sbRequest('pm_pvp_squads?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          user_id: merged.userId,
+          username: merged.username,
+          manager_name: merged.managerName,
+          club_id: merged.clubId,
+          club_name: merged.clubName,
+          formation_id: merged.formationId,
+          style_id: merged.styleId,
+          avg_ovr: merged.avgOvr,
+          elo: merged.elo,
+          wins: merged.wins,
+          draws: merged.draws,
+          losses: merged.losses,
+          tactics: merged.tactics,
+          updated_at: merged.updatedAt,
+        }),
+      });
+      return merged;
+    },
+
+    async recordPvpResult(challengerUserId, opponentUserId, challengerGoals, opponentGoals) {
+      const fetchRow = async (uid) => {
+        const rows = await sbRequest(
+          `pm_pvp_squads?user_id=eq.${encodeURIComponent(uid)}&select=user_id,elo,wins,draws,losses&limit=1`
+        ).catch(() => []);
+        return Array.isArray(rows) ? rows[0] : null;
+      };
+      const ch = await fetchRow(challengerUserId);
+      const op = opponentUserId ? await fetchRow(opponentUserId) : null;
+      const chElo = ch ? Number(ch.elo) : 1000;
+      const opElo = op ? Number(op.elo) : 1000;
+      const expectedCh = 1 / (1 + Math.pow(10, (opElo - chElo) / 400));
+      const actualCh = challengerGoals > opponentGoals ? 1 : challengerGoals === opponentGoals ? 0.5 : 0;
+      const delta = Math.round(32 * (actualCh - expectedCh));
+      const newElo = Math.max(400, chElo + delta);
+
+      if (ch) {
+        await sbRequest(`pm_pvp_squads?user_id=eq.${encodeURIComponent(challengerUserId)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            elo: newElo,
+            wins: Number(ch.wins) + (actualCh === 1 ? 1 : 0),
+            draws: Number(ch.draws) + (actualCh === 0.5 ? 1 : 0),
+            losses: Number(ch.losses) + (actualCh === 0 ? 1 : 0),
+            updated_at: Date.now(),
+          }),
+        });
+      }
+      if (op && opponentUserId !== challengerUserId) {
+        await sbRequest(`pm_pvp_squads?user_id=eq.${encodeURIComponent(opponentUserId)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            elo: Math.max(400, opElo - delta),
+            wins: Number(op.wins) + (actualCh === 0 ? 1 : 0),
+            draws: Number(op.draws) + (actualCh === 0.5 ? 1 : 0),
+            losses: Number(op.losses) + (actualCh === 1 ? 1 : 0),
+          }),
+        });
+      }
+      return { delta, newElo };
     },
   };
 }

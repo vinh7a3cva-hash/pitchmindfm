@@ -9,7 +9,12 @@ import {
   generateAllWorldFixtures,
   simulateOtherLeaguesForWeek,
 } from '../src/engine/worldLeagueEngine.ts';
-import { generateSeasonCups } from '../src/engine/cupEngine.ts';
+import {
+  advanceCupForWeek,
+  generateSeasonCups,
+  UCL_KO_LEG_WEEKS,
+  UCL_SWISS_MD_WEEKS,
+} from '../src/engine/cupEngine.ts';
 import { autoPickTactics } from '../src/engine/formations.ts';
 import {
   createLiveMatchSession,
@@ -205,6 +210,30 @@ test('Swiss-Format UEFA Champions League generates 36 clubs x 8 matchdays = 144 
   for (const p of ucl.participants ?? []) {
     assert.equal(countByClub[p.clubId], 8, `Club ${p.clubId} should have exactly 8 Swiss matches`);
   }
+
+  // Advance all 8 Swiss matchdays -> verify 2-Leg Play-off (8 ties x 2 legs = 16 matches) is created!
+  const playersById: Record<string, Player> = {};
+  for (const c of Object.values(clubsById)) {
+    for (const pl of buildSquad(c, c.avgOvrTop11)) playersById[pl.id] = pl;
+  }
+  let curCup = ucl;
+  for (const wk of UCL_SWISS_MD_WEEKS) {
+    curCup = advanceCupForWeek(curCup, wk, clubsById, playersById, {}, 'eu_0').updatedCup;
+  }
+  const poMatches = curCup.matches.filter((m) => m.phase === 'playoff');
+  assert.equal(poMatches.length, 16, 'Play-off must have 8 two-legged ties = 16 matches');
+  assert.equal(poMatches.filter((m) => m.leg === 1).length, 8);
+  assert.equal(poMatches.filter((m) => m.leg === 2).length, 8);
+
+  // Leg 1 does NOT create Round of 16 yet; Leg 2 computes aggregateScore & creates 2-Leg R16 (16 matches)!
+  const [poLeg1Wk, poLeg2Wk] = UCL_KO_LEG_WEEKS[0];
+  curCup = advanceCupForWeek(curCup, poLeg1Wk, clubsById, playersById, {}, 'eu_0').updatedCup;
+  assert.equal(curCup.matches.filter((m) => m.roundIndex === 1).length, 0, 'Leg 1 must not advance bracket early');
+  curCup = advanceCupForWeek(curCup, poLeg2Wk!, clubsById, playersById, {}, 'eu_0').updatedCup;
+  const leg2Played = curCup.matches.filter((m) => m.phase === 'playoff' && m.leg === 2);
+  assert.ok(leg2Played.every((m) => Boolean(m.aggregateScore && m.winnerId)));
+  const r16Matches = curCup.matches.filter((m) => m.roundIndex === 1);
+  assert.equal(r16Matches.length, 16, 'Round of 16 must have 8 two-legged ties = 16 matches');
 });
 
 test('Match Engine simulates full 90-min Derby with momentumHistory, AI subs & valid stats', () => {

@@ -2,14 +2,22 @@ import type { Club, CupCompetition, CupMatch, Player, Tactics } from '../types/g
 import { simulateMatch } from './matchEngine';
 import { autoPickTactics } from './formations';
 
-// Real UEFA Champions League Swiss Format (36 European Teams):
-// MD1-MD8 League Phase: Weeks 2, 5, 8, 11, 14, 17, 20, 22
-// Play-off (Ranks 9-24): Week 24
-// Round of 16 (Top 8 + 8 Play-off Winners): Week 26
-// Quarter-Finals: Week 28 | Semi-Finals: Week 29 | Final: Week 30
+// Real UEFA Champions League / Europa League Swiss Format (36 European Teams):
+// MD1-MD8 League Phase: Weeks 2, 4, 6, 8, 10, 12, 14, 16
+// Play-off (Ranks 9-24, 2 Legs): Weeks 19 & 20
+// Round of 16 (Top 8 + 8 Play-off Winners, 2 Legs): Weeks 22 & 23
+// Quarter-Finals (2 Legs): Weeks 25 & 26 | Semi-Finals (2 Legs): Weeks 28 & 29
+// Final (1 Leg Showpiece): Week 30
 // (Fits smoothly inside every league including 16-team 30-week leagues!)
-export const UCL_SWISS_MD_WEEKS = [2, 5, 8, 11, 14, 17, 20, 22];
-export const UCL_KO_WEEKS = [24, 26, 28, 29, 30];
+export const UCL_SWISS_MD_WEEKS = [2, 4, 6, 8, 10, 12, 14, 16];
+export const UCL_KO_WEEKS = [19, 22, 25, 28, 30];
+export const UCL_KO_LEG_WEEKS: [number, number | null][] = [
+  [19, 20], // Play-off (2 legs)
+  [22, 23], // Round of 16 (2 legs)
+  [25, 26], // Quarter-Finals (2 legs)
+  [28, 29], // Semi-Finals (2 legs)
+  [30, null], // Final (1 leg)
+];
 export const UCL_KO_ROUND_NAMES: CupMatch['roundName'][] = [
   'Play-off',
   'Vòng 1/8',
@@ -381,22 +389,41 @@ export function advanceCupForWeek(
         if (c) c.balanceEur += 1_000_000;
       }
 
-      // Create 8 Play-off pairs: 9th vs 24th, 10th vs 23rd, ..., 16th vs 17th (seeded 9-16 play at home)
+      // Create 8 Play-off 2-Leg ties: 9th vs 24th, ..., 16th vs 17th (unseeded hosts Leg 1, seeded hosts Leg 2!)
+      const [poLeg1Wk, poLeg2Wk] = UCL_KO_LEG_WEEKS[0];
       for (let i = 0; i < 8; i++) {
         const seeded = playoffTeams[i];
         const unseeded = playoffTeams[15 - i];
         if (!seeded || !unseeded) continue;
+        const tieId = `${cloned.id}_${cloned.seasonYear}_po_t${i}`;
         cloned.matches.push({
-          id: `${cloned.id}_${cloned.seasonYear}_po_m${i}`,
+          id: `${tieId}_leg1`,
+          tieId,
+          leg: 1,
           cupId: cloned.id,
           phase: 'playoff',
           roundName: 'Play-off',
           roundIndex: 0,
-          week: UCL_KO_WEEKS[0],
-          homeClubId: seeded.clubId,
-          awayClubId: unseeded.clubId,
+          week: poLeg1Wk,
+          homeClubId: unseeded.clubId,
+          awayClubId: seeded.clubId,
           played: false,
         });
+        if (poLeg2Wk) {
+          cloned.matches.push({
+            id: `${tieId}_leg2`,
+            tieId,
+            leg: 2,
+            cupId: cloned.id,
+            phase: 'playoff',
+            roundName: 'Play-off',
+            roundIndex: 0,
+            week: poLeg2Wk,
+            homeClubId: seeded.clubId,
+            awayClubId: unseeded.clubId,
+            played: false,
+          });
+        }
       }
 
       const userRow = table.find((r) => r.clubId === userClubId);
@@ -416,11 +443,12 @@ export function advanceCupForWeek(
     return { updatedCup: cloned, newsTitles, userWonCup };
   }
 
-  // CASE B: Knockout Rounds (Play-off / R16 / QF / SF / Final)
+  // CASE B: Knockout Rounds (Play-off / R16 / QF / SF / Final — supports both 2-Leg UEFA & 1-Leg Domestic)
   const isSwissUcl = cloned.format === 'swiss';
   const weeks = isSwissUcl ? UCL_KO_WEEKS : DOMESTIC_WEEKS;
   const roundNames = isSwissUcl ? UCL_KO_ROUND_NAMES : DOMESTIC_ROUND_NAMES;
   const roundIndex = roundMatches[0].roundIndex;
+  const isFirstLegOnly = roundMatches.every((m) => m.leg === 1);
   const winners: string[] = [];
 
   for (const m of roundMatches) {
@@ -436,7 +464,31 @@ export function advanceCupForWeek(
     m.homeGoals = res.homeGoals;
     m.awayGoals = res.awayGoals;
 
-    let winnerId = res.homeGoals > res.awayGoals ? hClub.id : res.awayGoals > res.homeGoals ? aClub.id : '';
+    // 2-Leg Tie: Leg 1 does NOT eliminate anyone yet!
+    if (m.leg === 1) {
+      if (hClub.id === userClubId || aClub.id === userClubId) {
+        newsTitles.push({
+          title: `${cloned.name} — ${m.roundName} (Lượt đi): ${hClub.name} ${m.homeGoals} - ${m.awayGoals} ${aClub.name}`,
+          body: `Hết Lượt đi! Cả hai đội sẽ tái đấu ở Lượt về tuần sau để phân định tấm vé đi tiếp.`,
+        });
+      }
+      continue;
+    }
+
+    // Determine winner: aggregate across 2 legs if m.leg === 2, otherwise single-match score
+    let aggHome = res.homeGoals;
+    let aggAway = res.awayGoals;
+    if (m.leg === 2 && m.tieId) {
+      const leg1 = cloned.matches.find((x) => x.tieId === m.tieId && x.leg === 1);
+      if (leg1 && leg1.played) {
+        // In Leg 1 venues were reversed: leg1.awayGoals belonged to m.homeClubId!
+        aggHome += leg1.awayGoals ?? 0;
+        aggAway += leg1.homeGoals ?? 0;
+        m.aggregateScore = `${aggHome}-${aggAway}`;
+      }
+    }
+
+    let winnerId = aggHome > aggAway ? hClub.id : aggAway > aggHome ? aClub.id : '';
     if (!winnerId) {
       const homeWinsPen = Math.random() < 0.5;
       winnerId = homeWinsPen ? hClub.id : aClub.id;
@@ -459,39 +511,90 @@ export function advanceCupForWeek(
 
     if (hClub.id === userClubId || aClub.id === userClubId) {
       const won = winnerId === userClubId;
+      const legLabel = m.leg === 2 ? ' (Lượt về)' : '';
+      const aggNote = m.aggregateScore ? ` • Tổng tỷ số ${m.aggregateScore}` : '';
       const penNote = m.penaltiesWinnerId
         ? ` (luân lưu Penalty ${m.penaltyScore ?? ''})`
         : '';
       newsTitles.push({
-        title: `${cloned.name} — ${m.roundName}: ${hClub.name} ${m.homeGoals} - ${m.awayGoals} ${aClub.name}`,
+        title: `${cloned.name} — ${m.roundName}${legLabel}: ${hClub.name} ${m.homeGoals} - ${m.awayGoals} ${aClub.name}`,
         body: won
-          ? `Tuyệt vời! Bạn vượt qua ${m.roundName}${penNote} và nhận thưởng €${(prize / 1_000_000).toFixed(1)}M.`
-          : `Đáng tiếc! Bạn đã dừng bước tại ${m.roundName} của ${cloned.name}.`,
+          ? `Tuyệt vời! Bạn vượt qua ${m.roundName}${aggNote}${penNote} và nhận thưởng €${(prize / 1_000_000).toFixed(1)}M.`
+          : `Đáng tiếc! Bạn đã dừng bước tại ${m.roundName}${aggNote}${penNote} của ${cloned.name}.`,
       });
       if (won && roundIndex === roundNames.length - 1) userWonCup = true;
     }
   }
 
+  // If this week was only Leg 1, wait until Leg 2 finishes before advancing bracket
+  if (isFirstLegOnly) {
+    return { updatedCup: cloned, newsTitles, userWonCup };
+  }
+
+  const pushNextTie = (
+    nextRoundIdx: number,
+    tieIdx: number,
+    seededClubId: string,
+    otherClubId: string
+  ) => {
+    if (isSwissUcl) {
+      const [leg1Wk, leg2Wk] = UCL_KO_LEG_WEEKS[nextRoundIdx] ?? [weeks[nextRoundIdx], null];
+      const tieId = `${cloned.id}_${cloned.seasonYear}_r${nextRoundIdx}_t${tieIdx}`;
+      if (leg2Wk) {
+        // 2-Leg Tie (R16, QF, SF): unseeded/other hosts Leg 1, seeded hosts Leg 2
+        cloned.matches.push({
+          id: `${tieId}_leg1`,
+          tieId,
+          leg: 1,
+          cupId: cloned.id,
+          phase: 'knockout',
+          roundName: roundNames[nextRoundIdx],
+          roundIndex: nextRoundIdx,
+          week: leg1Wk,
+          homeClubId: otherClubId,
+          awayClubId: seededClubId,
+          played: false,
+        });
+        cloned.matches.push({
+          id: `${tieId}_leg2`,
+          tieId,
+          leg: 2,
+          cupId: cloned.id,
+          phase: 'knockout',
+          roundName: roundNames[nextRoundIdx],
+          roundIndex: nextRoundIdx,
+          week: leg2Wk,
+          homeClubId: seededClubId,
+          awayClubId: otherClubId,
+          played: false,
+        });
+        return;
+      }
+    }
+    // Single-Leg Match (UCL/UEL Final or Domestic Cup)
+    cloned.matches.push({
+      id: `${cloned.id}_${cloned.seasonYear}_r${nextRoundIdx}_m${tieIdx}`,
+      cupId: cloned.id,
+      phase: 'knockout',
+      roundName: roundNames[nextRoundIdx],
+      roundIndex: nextRoundIdx,
+      week: weeks[nextRoundIdx],
+      homeClubId: seededClubId,
+      awayClubId: otherClubId,
+      played: false,
+    });
+  };
+
   // Advance bracket!
   if (isSwissUcl && roundIndex === 0) {
-    // Play-off just finished -> pair Top 8 directly qualified vs 8 Play-off Winners for Round of 16!
+    // Play-off Leg 2 just finished -> pair Top 8 directly qualified vs 8 Play-off Winners for 2-Leg Round of 16!
     const table = computeSwissStandings(cloned, clubsById);
     const top8Ids = table.slice(0, 8).map((r) => r.clubId);
     for (let i = 0; i < 8; i++) {
       const topSeed = top8Ids[i];
       const poWinner = winners[7 - i] ?? winners[i];
       if (!topSeed || !poWinner) continue;
-      cloned.matches.push({
-        id: `${cloned.id}_${cloned.seasonYear}_r16_m${i}`,
-        cupId: cloned.id,
-        phase: 'knockout',
-        roundName: 'Vòng 1/8',
-        roundIndex: 1,
-        week: UCL_KO_WEEKS[1],
-        homeClubId: topSeed,
-        awayClubId: poWinner,
-        played: false,
-      });
+      pushNextTie(1, i, topSeed, poWinner);
     }
   } else if (winners.length === 1) {
     cloned.championClubId = winners[0];
@@ -505,17 +608,7 @@ export function advanceCupForWeek(
   } else if (winners.length >= 2 && roundIndex + 1 < roundNames.length) {
     const nextRoundIdx = roundIndex + 1;
     for (let i = 0; i < Math.floor(winners.length / 2); i++) {
-      cloned.matches.push({
-        id: `${cloned.id}_${cloned.seasonYear}_r${nextRoundIdx}_m${i}`,
-        cupId: cloned.id,
-        phase: 'knockout',
-        roundName: roundNames[nextRoundIdx],
-        roundIndex: nextRoundIdx,
-        week: weeks[nextRoundIdx],
-        homeClubId: winners[i * 2],
-        awayClubId: winners[i * 2 + 1],
-        played: false,
-      });
+      pushNextTie(nextRoundIdx, i, winners[i * 2], winners[i * 2 + 1]);
     }
   }
 

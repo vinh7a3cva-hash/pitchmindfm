@@ -351,6 +351,9 @@ export interface CupMatch {
   cupId: 'ucl' | 'uel' | 'domestic_cup';
   phase?: 'league' | 'playoff' | 'knockout';
   matchday?: number; // 1..8 for Swiss League Phase
+  leg?: 1 | 2; // 2-leg knockout ties (Play-off, R16, QF, SF)
+  tieId?: string; // shared id linking Leg 1 and Leg 2
+  aggregateScore?: string; // e.g. "4-3" on Leg 2
   roundName: 'Vòng phân hạng' | 'Play-off' | 'Vòng 1/8' | 'Tứ kết' | 'Bán kết' | 'Chung kết';
   roundIndex: number; // -1 for Swiss league phase; 0..4 for Playoff/R16/QF/SF/F
   week: number;

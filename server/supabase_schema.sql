@@ -42,6 +42,27 @@ create table if not exists public.pm_leaderboard (
 create index if not exists idx_pm_leaderboard_score
   on public.pm_leaderboard (score desc);
 
+-- 4. Bảng Đấu trường PvP Chiến thuật Trực tuyến (ELO + Đội hình 4 lớp)
+create table if not exists public.pm_pvp_squads (
+  user_id text primary key references public.pm_users(user_id) on delete cascade,
+  username text not null,
+  manager_name text not null,
+  club_id text not null,
+  club_name text not null,
+  formation_id text not null,
+  style_id text not null,
+  avg_ovr integer not null default 75,
+  elo integer not null default 1000,
+  wins integer not null default 0,
+  draws integer not null default 0,
+  losses integer not null default 0,
+  tactics jsonb not null,
+  updated_at bigint not null
+);
+
+create index if not exists idx_pm_pvp_elo
+  on public.pm_pvp_squads (elo desc);
+
 -- ============================================================================
 -- BẢO MẬT TỐI ĐA: Bật Row Level Security (RLS) & KHÓA 100% truy cập công khai
 -- Chỉ Backend Node.js (dùng service_role key bí mật) mới được đọc/ghi bảng!
@@ -49,3 +70,4 @@ create index if not exists idx_pm_leaderboard_score
 alter table public.pm_users enable row level security;
 alter table public.pm_saves enable row level security;
 alter table public.pm_leaderboard enable row level security;
+alter table public.pm_pvp_squads enable row level security;
