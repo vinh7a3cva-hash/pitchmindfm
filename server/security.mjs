@@ -174,7 +174,16 @@ export function isFetchMetadataAllowed(req, allowedOrigins) {
   const site = req.headers['sec-fetch-site'];
   if (!site) return true; // Non-browser / legacy client fallback
   if (site === 'same-origin' || site === 'same-site' || site === 'none') return true;
-  // Explicitly allow cross-origin calls ONLY from strictly allowlisted frontend origins
+  // Allow standard top-level GET browser navigation (e.g. clicking / or /api/health link)
+  if (
+    site === 'cross-site' &&
+    req.method === 'GET' &&
+    req.headers['sec-fetch-mode'] === 'navigate' &&
+    !['object', 'embed'].includes(String(req.headers['sec-fetch-dest'] ?? ''))
+  ) {
+    return true;
+  }
+  // Explicitly allow cross-origin API calls ONLY from strictly allowlisted frontend origins
   const origin = req.headers.origin;
   if (origin && allowedOrigins.has(origin)) return true;
   return false;

@@ -29,6 +29,10 @@ function createLocalDiskStorage(dataDir) {
   return {
     mode: 'local_disk',
 
+    async checkConnection() {
+      return { ok: true, detail: 'local_disk_ready' };
+    },
+
     async getUserByLowerUsername(lowerUsername) {
       const users = await readJsonFile(usersFile, {});
       return users[lowerUsername] ?? null;
@@ -91,7 +95,10 @@ function createLocalDiskStorage(dataDir) {
  * Uses SUPABASE_SERVICE_ROLE_KEY strictly server-side with RLS enabled on all tables.
  */
 export function createSupabaseStorage(supabaseUrl, serviceKey, fetchImpl = globalThis.fetch) {
-  const baseUrl = supabaseUrl.trim().replace(/\/+$/, '');
+  let baseUrl = supabaseUrl.trim().replace(/\/+$/, '');
+  if (baseUrl && !/^https?:\/\//i.test(baseUrl)) {
+    baseUrl = `https://${baseUrl}`;
+  }
   const trimmedKey = serviceKey.trim();
   // Legacy service_role keys are 3-part JWTs (eyJ...); new sb_secret_ keys must NOT be sent as Bearer JWT!
   const isLegacyJwt = trimmedKey.split('.').length === 3 && !trimmedKey.startsWith('sb_secret_');
@@ -122,6 +129,18 @@ export function createSupabaseStorage(supabaseUrl, serviceKey, fetchImpl = globa
 
   return {
     mode: 'supabase',
+
+    async checkConnection() {
+      try {
+        await sbRequest('pm_users?select=user_id&limit=1');
+        return { ok: true, detail: `supabase_ok (${isLegacyJwt ? 'jwt_key' : 'sb_secret_key'})` };
+      } catch (err) {
+        return {
+          ok: false,
+          detail: String(err?.message ?? err).slice(0, 180),
+        };
+      }
+    },
 
     async getUserByLowerUsername(lowerUsername) {
       const q = encodeURIComponent(lowerUsername);

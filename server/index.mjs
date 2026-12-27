@@ -113,12 +113,14 @@ export async function createAppServer(options = {}) {
     const pathname = url.pathname;
 
     try {
-      // --- HEALTH CHECK ---
-      if (req.method === 'GET' && pathname === '/api/health') {
+      // --- ROOT & HEALTH CHECK ---
+      if (req.method === 'GET' && (pathname === '/' || pathname === '/api/health')) {
+        const dbCheck = typeof storage.checkConnection === 'function' ? await storage.checkConnection() : { ok: true, detail: 'ok' };
         sendJson(res, 200, {
           status: 'ok',
           service: 'pitchmind-fm-api',
           storage: storage.mode,
+          storageCheck: dbCheck,
           security: {
             passwordHashing: 'PBKDF2-SHA512 (120k)',
             sessionAuth: 'HMAC-SHA256 HttpOnly Cookie + CSRF',
