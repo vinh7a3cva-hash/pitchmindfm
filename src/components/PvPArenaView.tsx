@@ -59,7 +59,7 @@ export function PvPArenaView() {
       { kw: 'real madrid', mgr: 'HLV Huyền thoại (Ancelotti Style)', form: '4-3-3 DM Wide', style: 'vertical_tiki_taka', elo: 1280 },
       { kw: 'manchester city', mgr: 'HLV Kiểm soát (Pep Style)', form: '4-3-3 DM Wide', style: 'tiki_taka', elo: 1260 },
       { kw: 'barcelona', mgr: 'HLV High-Line (Flick Style)', form: '4-2-3-1 Wide', style: 'gegenpress', elo: 1230 },
-      { kw: 'inter', mgr: 'HLV 3-5-2 (Inzaghi Style)', form: '3-5-2', style: 'fluid_counter', elo: 1200 },
+      { kw: 'inter milan', mgr: 'HLV 3-5-2 (Inzaghi Style)', form: '3-5-2', style: 'fluid_counter', elo: 1200 },
     ];
     return specs
       .map((sp, i) => {
