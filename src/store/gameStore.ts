@@ -50,6 +50,8 @@ export const useGameStore = create<GameStore>((...a) => ({
   individualTraining: [],
   skillTrainingPlans: [],
   positionTrainingPlans: [],
+  youthAcademy: [],
+  lastYouthIntakeWeek: -20,
   managerSupport: 78,
   lastTeamMeetingWeek: -10,
   ucl: null,

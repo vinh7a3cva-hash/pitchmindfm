@@ -7,6 +7,7 @@ import {
   SKILL_TRACKS,
   TRAINABLE_POSITIONS,
 } from '../engine/developmentEngine';
+import { YouthAcademyPanel } from './YouthAcademyPanel';
 import type { SkillTrackId, TrainingFocus } from '../types/game';
 
 export function TrainingView() {
@@ -19,11 +20,14 @@ export function TrainingView() {
     individualTraining,
     skillTrainingPlans,
     positionTrainingPlans,
+    youthAcademy,
     setTrainingFocus,
     assignIndividualTraitTraining,
     assignSkillTraining,
     assignPositionTraining,
   } = useGameStore();
+
+  const [sectionTab, setSectionTab] = useState<'first_team' | 'academy'>('first_team');
 
   const [selectedTraitPlayerId, setSelectedTraitPlayerId] = useState('');
   const [selectedTrait, setSelectedTrait] = useState(LEARNABLE_TRAITS[0].id);
@@ -74,6 +78,41 @@ export function TrainingView() {
 
   return (
     <div className="space-y-5">
+      {/* Top Mode Switcher: First-Team Training vs Youth Academy */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => setSectionTab('first_team')}
+          className={`px-4 py-2 rounded-xl font-bold inline-flex items-center gap-2 cursor-pointer transition ${
+            sectionTab === 'first_team'
+              ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-950/40'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+          }`}
+        >
+          <Dumbbell className="w-4 h-4" />
+          Tập luyện Đội một &amp; Vị trí Mới
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionTab('academy')}
+          className={`px-4 py-2 rounded-xl font-bold inline-flex items-center gap-2 cursor-pointer transition ${
+            sectionTab === 'academy'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-950/40'
+              : 'bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/25'
+          }`}
+        >
+          <GraduationCap className="w-4 h-4" />
+          Học viện Đào tạo Trẻ (U15–U18)
+          <span className="px-1.5 py-0.5 rounded-full bg-slate-950/60 text-[10px]">
+            {youthAcademy.length}/14
+          </span>
+        </button>
+      </div>
+
+      {sectionTab === 'academy' ? (
+        <YouthAcademyPanel />
+      ) : (
+        <>
       {/* NEW: Developable Skills & Weekly Attribute Growth */}
       <div className="bg-slate-900 border border-emerald-500/35 rounded-xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -535,6 +574,8 @@ export function TrainingView() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

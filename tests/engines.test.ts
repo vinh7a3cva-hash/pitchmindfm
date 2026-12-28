@@ -18,6 +18,11 @@ import {
 import { autoPickTactics, getPositionFit } from '../src/engine/formations.ts';
 import { processWeeklyPositionTraining } from '../src/engine/developmentEngine.ts';
 import {
+  convertAcademyToSeniorPlayer,
+  generateYouthIntakeBatch,
+  processWeeklyAcademyTraining,
+} from '../src/engine/youthAcademyEngine.ts';
+import {
   createLiveMatchSession,
   extractMatchResult,
   makeLiveSubstitution,
@@ -322,4 +327,25 @@ test('Position Training adds secondaryPositions and boosts multi-position getPos
   assert.ok(winger.secondaryPositions.includes('ST'), 'Player should permanently learn ST');
   const afterFit = getPositionFit(winger, 'ST', 'ST');
   assert.ok(afterFit >= 0.93 && afterFit > beforeFit, `Expected ST fit >= 0.93, got ${afterFit}`);
+});
+
+test('Youth Academy intake, mentored weekly XP growth & promotion to First Team work end-to-end', () => {
+  const club = makeClub('c_ya', 'Academy United', 'lg_1', 80, 82);
+  const mentor = makePlayer('p_mentor', club, 'CM', 'CM', 84);
+  mentor.traits = ['dictates_tempo'];
+
+  const intake = generateYouthIntakeBatch(club, 4, 1, 5);
+  assert.equal(intake.length, 5);
+  assert.ok(intake.every((y) => y.age >= 15 && y.age <= 18 && y.pa >= y.ca + 10));
+
+  let academy = [{ ...intake[0], mentorPlayerId: mentor.id, growthXp: 80 }];
+  const startCa = academy[0].ca;
+  const res = processWeeklyAcademyTraining(2, academy, { [mentor.id]: mentor }, 4);
+  academy = res.updatedAcademy;
+  assert.equal(academy[0].ca, Math.min(academy[0].pa, startCa + 1), 'Mentored trainee should level up CA');
+
+  const promoted = convertAcademyToSeniorPlayer(academy[0], club, 2026, mentor);
+  assert.equal(promoted.clubId, club.id);
+  assert.equal(promoted.ca, academy[0].ca);
+  assert.ok(promoted.traits.includes('dictates_tempo'), 'Promoted youth should inherit mentor trait');
 });

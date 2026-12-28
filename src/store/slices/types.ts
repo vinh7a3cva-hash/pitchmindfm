@@ -22,6 +22,8 @@ import type {
   TeamInstructions,
   TrainingFocus,
   TrophyRecord,
+  YouthAcademyPlayer,
+  YouthTrainingFocus,
   ZoneCoord,
 } from '../../types/game';
 import type { LiveMatchSession } from '../../engine/matchEngine';
@@ -65,6 +67,8 @@ export interface SavedCareerPayload {
   individualTraining?: IndividualTrainingPlan[];
   skillTrainingPlans?: PlayerSkillPlan[];
   positionTrainingPlans?: PositionTrainingPlan[];
+  youthAcademy?: YouthAcademyPlayer[];
+  lastYouthIntakeWeek?: number;
   managerSupport?: number;
   lastTeamMeetingWeek?: number;
   ucl?: CupCompetition | null;
@@ -129,6 +133,8 @@ export interface GameStore {
   individualTraining: IndividualTrainingPlan[];
   skillTrainingPlans: PlayerSkillPlan[];
   positionTrainingPlans: PositionTrainingPlan[];
+  youthAcademy: YouthAcademyPlayer[];
+  lastYouthIntakeWeek: number;
   managerSupport: number; // 0-100
   lastTeamMeetingWeek: number;
 
@@ -205,6 +211,11 @@ export interface GameStore {
   assignIndividualTraitTraining: (playerId: string, targetTrait: string) => void;
   assignSkillTraining: (playerId: string, trackId: SkillTrackId | null) => void;
   assignPositionTraining: (playerId: string, targetPosition: string | null) => void;
+  runYouthIntake: () => { ok: boolean; message: string };
+  setYouthAcademyMentor: (youthId: string, seniorPlayerId: string | null) => void;
+  setYouthAcademyFocus: (youthId: string, focus: YouthTrainingFocus) => void;
+  promoteYouthPlayer: (youthId: string) => { ok: boolean; message: string };
+  releaseYouthPlayer: (youthId: string) => void;
   loanOutPlayer: (playerId: string, targetClubId: string, wageSharePct: number) => void;
   recallLoanedPlayer: (playerId: string) => void;
   loanInPlayer: (playerId: string) => { ok: boolean; message: string };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pitchmind-fm-v40-20261228';
+const CACHE_NAME = 'pitchmind-fm-v41-20261228';
 const MAX_CACHE_ENTRIES = 90;
 
 const CORE_ASSETS = [

@@ -1,6 +1,10 @@
 import type { NewsItem, StaffSlot, Tactics } from '../../types/game';
 import { generateSeasonCups } from '../../engine/cupEngine';
 import { getDefaultTrackForPlayer } from '../../engine/developmentEngine';
+import {
+  convertAcademyToSeniorPlayer,
+  generateYouthIntakeBatch,
+} from '../../engine/youthAcademyEngine';
 import { autoPickTactics, FORMATIONS } from '../../engine/formations';
 import { generateLeagueFixtures } from '../../engine/seasonEngine';
 import { getLoanAvailability, type TransferRecord } from '../../engine/transferEngine';
@@ -16,6 +20,11 @@ export type ClubSlice = Pick<
   | 'assignIndividualTraitTraining'
   | 'assignSkillTraining'
   | 'assignPositionTraining'
+  | 'runYouthIntake'
+  | 'setYouthAcademyMentor'
+  | 'setYouthAcademyFocus'
+  | 'promoteYouthPlayer'
+  | 'releaseYouthPlayer'
   | 'loanOutPlayer'
   | 'recallLoanedPlayer'
   | 'loanInPlayer'
@@ -134,6 +143,110 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
         },
       ],
     });
+    void get().saveGame();
+  },
+
+  runYouthIntake: () => {
+    const { userClubId, clubsById, facilities, currentWeek, lastYouthIntakeWeek, youthAcademy, news } = get();
+    if (!userClubId) return { ok: false, message: 'Chưa chọn CLB.' };
+    const club = clubsById[userClubId];
+    if (!club) return { ok: false, message: 'Không tìm thấy CLB.' };
+
+    const cooldown = 10;
+    if (youthAcademy.length > 0 && currentWeek - lastYouthIntakeWeek < cooldown) {
+      const wait = cooldown - (currentWeek - lastYouthIntakeWeek);
+      return {
+        ok: false,
+        message: `Đợt tuyển sinh Học viện tiếp theo sẽ mở sau ${wait} tuần nữa.`,
+      };
+    }
+
+    const maxSlots = 14;
+    const freeSlots = maxSlots - youthAcademy.length;
+    if (freeSlots <= 0) {
+      return {
+        ok: false,
+        message: `Học viện đã kín ${maxSlots}/${maxSlots} suất! Hãy đôn cầu thủ lên đội một hoặc thanh lý bớt.`,
+      };
+    }
+
+    const batchSize = Math.min(freeSlots, facilities.youthLevel >= 4 ? 6 : 5);
+    const intake = generateYouthIntakeBatch(club, facilities.youthLevel, currentWeek, batchSize);
+    const best = intake[0];
+    const newsItem: NewsItem = {
+      id: `news_ya_intake_${currentWeek}_${Date.now()}`,
+      week: currentWeek,
+      title: `Tuyển sinh Học viện Trẻ: ${intake.length} tài năng U18 gia nhập lò ${club.name}!`,
+      body: `Nổi bật nhất khóa này là ${best.name} (${best.age} tuổi, ${best.position}, tiềm năng ${best.potentialStars}★ — CA ${best.ca}/PA ${best.pa}). Hãy vào Học viện Trẻ để gán Đàn anh kèm cặp!`,
+      category: 'tactics',
+    };
+
+    set({
+      youthAcademy: [...intake, ...youthAcademy],
+      lastYouthIntakeWeek: currentWeek,
+      news: [newsItem, ...news].slice(0, 60),
+    });
+    void get().saveGame();
+    return {
+      ok: true,
+      message: `Tuyển sinh thành công ${intake.length} cầu thủ trẻ! Nổi bật: ${best.name} (${best.potentialStars}★, PA ${best.pa}).`,
+    };
+  },
+
+  setYouthAcademyMentor: (youthId, seniorPlayerId) => {
+    const { youthAcademy } = get();
+    set({
+      youthAcademy: youthAcademy.map((y) =>
+        y.id === youthId ? { ...y, mentorPlayerId: seniorPlayerId } : y
+      ),
+    });
+    void get().saveGame();
+  },
+
+  setYouthAcademyFocus: (youthId, focus) => {
+    const { youthAcademy } = get();
+    set({
+      youthAcademy: youthAcademy.map((y) =>
+        y.id === youthId ? { ...y, trainingFocus: focus } : y
+      ),
+    });
+    void get().saveGame();
+  },
+
+  promoteYouthPlayer: (youthId) => {
+    const { userClubId, clubsById, playersById, youthAcademy, seasonYear, currentWeek, news } = get();
+    if (!userClubId) return { ok: false, message: 'Chưa chọn CLB.' };
+    const club = clubsById[userClubId];
+    const yp = youthAcademy.find((y) => y.id === youthId);
+    if (!club || !yp) return { ok: false, message: 'Không tìm thấy học viên.' };
+
+    const mentor = yp.mentorPlayerId ? playersById[yp.mentorPlayerId] : undefined;
+    const promoted = convertAcademyToSeniorPlayer(yp, club, seasonYear, mentor);
+    const nextPlayers = { ...playersById, [promoted.id]: promoted };
+
+    const newsItem: NewsItem = {
+      id: `news_ya_promote_${currentWeek}_${promoted.id}`,
+      week: currentWeek,
+      title: `Đôn lên Đội một: ${promoted.name} (${promoted.age}t, ${promoted.position}) ký hợp đồng chuyên nghiệp!`,
+      body: `Sản phẩm từ lò đào tạo ${club.name} chính thức lên đội một (CA ${promoted.ca} / PA ${promoted.pa}, lương €${Math.round(promoted.weeklyWageEur / 1000)}K/tuần)${mentor && promoted.traits.length > 0 ? ` và kế thừa kỹ năng "${promoted.traits[0]}" từ đàn anh ${mentor.name}!` : '.'}`,
+      category: 'tactics',
+    };
+
+    set({
+      playersById: nextPlayers,
+      youthAcademy: youthAcademy.filter((y) => y.id !== youthId),
+      news: [newsItem, ...news].slice(0, 60),
+    });
+    void get().saveGame();
+    return {
+      ok: true,
+      message: `Đã đôn ${promoted.name} (${promoted.position}, CA ${promoted.ca}/PA ${promoted.pa}) lên đội một thành công!`,
+    };
+  },
+
+  releaseYouthPlayer: (youthId) => {
+    const { youthAcademy } = get();
+    set({ youthAcademy: youthAcademy.filter((y) => y.id !== youthId) });
     void get().saveGame();
   },
 

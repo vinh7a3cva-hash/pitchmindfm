@@ -5,6 +5,7 @@ import {
   processWeeklyDevelopmentAndLoans,
   processWeeklyPositionTraining,
 } from '../../engine/developmentEngine';
+import { processWeeklyAcademyTraining } from '../../engine/youthAcademyEngine';
 import { autoPickTactics, getPositionFit } from '../../engine/formations';
 import {
   applyLiveShout,
@@ -658,6 +659,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       individualTraining,
       skillTrainingPlans,
       positionTrainingPlans,
+      youthAcademy,
       managerSupport,
     } = get();
     const famGain = trainingFocus === 'match_tactics' ? 5 : 2;
@@ -727,6 +729,14 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
     );
     newNews.push(...posTrainRes.news);
 
+    const academyRes = processWeeklyAcademyTraining(
+      currentWeek,
+      youthAcademy,
+      nextPlayers,
+      facilities.youthLevel
+    );
+    newNews.push(...academyRes.news);
+
     // 3c. Simulate all other 10 world leagues in parallel for this week!
     const { worldFixturesByLeague, leagues: allLeagues, managerReputation, pressConferenceBonus } = get();
     const baseWorld =
@@ -793,6 +803,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       individualTraining: remainingInd,
       skillTrainingPlans: devRes.updatedPlans,
       positionTrainingPlans: posTrainRes.remainingPlans,
+      youthAcademy: academyRes.updatedAcademy,
       managerSupport: nextSupport,
       managerReputation: nextRep,
       scoutsUsedThisWeek: 0,

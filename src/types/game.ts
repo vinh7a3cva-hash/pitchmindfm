@@ -353,6 +353,29 @@ export interface PositionTrainingPlan {
   weeksRequired: number;
 }
 
+export type YouthTrainingFocus = 'balanced' | 'technical' | 'physical' | 'mental';
+
+export interface YouthAcademyPlayer {
+  id: string;
+  name: string;
+  nation: string;
+  age: number; // 15..18
+  position: string;
+  positionGroup: PositionGroup;
+  secondaryPositions: string[];
+  preferredFoot: 'Right' | 'Left';
+  heightCm: number;
+  weightKg: number;
+  ca: number;
+  pa: number;
+  potentialStars: number; // 3..5
+  growthXp: number; // 0..100
+  levelsGained: number;
+  trainingFocus: YouthTrainingFocus;
+  mentorPlayerId?: string | null;
+  joinedWeek: number;
+}
+
 export interface CupMatch {
   id: string;
   cupId: 'ucl' | 'uel' | 'domestic_cup';
