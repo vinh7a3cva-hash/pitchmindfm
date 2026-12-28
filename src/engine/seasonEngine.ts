@@ -376,15 +376,28 @@ export function processEndOfSeason(
       p.attributes.technical.shortPassing = Math.min(99, p.attributes.technical.shortPassing + growth);
       p.attributes.technical.finishing = Math.min(99, p.attributes.technical.finishing + growth);
       p.attributes.mental.composure = Math.min(99, p.attributes.mental.composure + growth);
-    } else if (p.age >= 25 && p.age <= 30) {
+    } else if (p.age >= 25 && p.age <= 31) {
+      // Prime & experienced players can still grow toward their class/age PA ceiling with form & minutes!
+      if (p.ca < p.pa && (apps >= 12 || (p.avgRating ?? 0) >= 6.9)) {
+        const formBoost = (p.avgRating ?? 0) >= 7.25 && p.age <= 28 ? 2 : 1;
+        const growth = Math.min(p.pa - p.ca, formBoost);
+        p.ca += growth;
+        p.attributes.technical.shortPassing = Math.min(99, p.attributes.technical.shortPassing + growth);
+        p.attributes.mental.vision = Math.min(99, p.attributes.mental.vision + growth);
+      }
       p.attributes.mental.composure = Math.min(99, p.attributes.mental.composure + 1);
       p.attributes.mental.positioning = Math.min(99, p.attributes.mental.positioning + 1);
-    } else if (p.age >= 31) {
-      const decline = p.age >= 34 ? 3 : 1;
-      p.ca = Math.max(50, p.ca - decline);
-      p.attributes.physical.pace = Math.max(35, p.attributes.physical.pace - decline - 1);
-      p.attributes.physical.acceleration = Math.max(35, p.attributes.physical.acceleration - decline - 1);
-      p.attributes.physical.stamina = Math.max(40, p.attributes.physical.stamina - decline);
+    } else if (p.age >= 32) {
+      const isGk = p.positionGroup === 'GK';
+      if (p.ca < p.pa && ((p.avgRating ?? 0) >= 7.2 || (isGk && p.age <= 34 && apps >= 18))) {
+        p.ca = Math.min(p.pa, p.ca + 1);
+      } else {
+        const decline = p.age >= (isGk ? 36 : 34) ? 2 : 1;
+        p.ca = Math.max(50, p.ca - decline);
+        p.attributes.physical.pace = Math.max(35, p.attributes.physical.pace - decline - 1);
+        p.attributes.physical.acceleration = Math.max(35, p.attributes.physical.acceleration - decline - 1);
+        p.attributes.physical.stamina = Math.max(40, p.attributes.physical.stamina - decline);
+      }
     }
 
     // Reset season stats

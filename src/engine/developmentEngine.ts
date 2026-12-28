@@ -320,7 +320,8 @@ export function processWeeklyDevelopmentAndLoans(
     if (p.clubId !== userClubId) continue;
 
     const trainAtt = p.hiddenAttributes?.trainingAttitude ?? 12;
-    const ageMul = p.age <= 20 ? 1.35 : p.age <= 23 ? 1.15 : p.age <= 27 ? 0.85 : 0.55;
+    const ageMul =
+      p.age <= 20 ? 1.35 : p.age <= 24 ? 1.15 : p.age <= 28 ? 0.95 : p.age <= 31 ? 0.78 : 0.6;
     const headroomMul = p.ca < p.pa ? 1.25 : 0.65;
     const facBonus = trainingLevel * 1.8 + coachStars * 1.5;
     const gainedXp = Math.max(6, Math.round((11 + trainAtt * 0.65 + facBonus) * ageMul * headroomMul));
