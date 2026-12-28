@@ -58,7 +58,7 @@ export type AccountSlice = Pick<
 export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
   loadDatabase: async () => {
     if (get().loaded || get().loading) return;
-    set({ loading: true });
+    set({ loading: true, cloudSyncing: true });
 
     // Start waking up & restoring cloud session in the background so Render Free Tier cold-start
     // NEVER blocks the initial page load (static data from Cloudflare CDN loads in < 1s!).
@@ -129,11 +129,14 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
       managersById,
     });
 
-    // Hydrate account & cloud save slots asynchronously once backend responds
+    // Hydrate account & cloud save slots asynchronously once backend responds (auto-retries Render cold-start!)
     void sessionPromise.then(async (sessionInfo) => {
       const cur = get();
       if (cur.currentAccount) {
-        set({ backendOnline: sessionInfo.backendOnline });
+        set({ backendOnline: sessionInfo.backendOnline, cloudSyncing: false });
+        if (sessionInfo.backendOnline && cur.saveSlots.length === 0) {
+          await get().refreshAccountSlots();
+        }
         return;
       }
       set({
@@ -144,6 +147,7 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
       if (sessionInfo.account) {
         await get().refreshAccountSlots();
       }
+      set({ cloudSyncing: false });
     });
   },
 

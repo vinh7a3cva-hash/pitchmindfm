@@ -93,6 +93,7 @@ export interface SavedCareerPayload {
 export interface GameStore {
   loaded: boolean;
   loading: boolean;
+  cloudSyncing: boolean;
   backendOnline: boolean;
   currentAccount: AccountProfile | null;
   hasSave: boolean;

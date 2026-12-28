@@ -10,6 +10,7 @@ export type { ActiveTab, GameStore, SavedCareerPayload };
 export const useGameStore = create<GameStore>((...a) => ({
   loaded: false,
   loading: false,
+  cloudSyncing: false,
   backendOnline: false,
   currentAccount: null,
   hasSave: false,

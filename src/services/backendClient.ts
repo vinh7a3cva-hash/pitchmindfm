@@ -13,7 +13,10 @@ let cachedSessionToken = '';
 function loadSessionToken(): string {
   if (cachedSessionToken) return cachedSessionToken;
   try {
-    cachedSessionToken = window.sessionStorage.getItem(SESSION_BEARER_KEY) ?? '';
+    cachedSessionToken =
+      window.localStorage.getItem(SESSION_BEARER_KEY) ??
+      window.sessionStorage.getItem(SESSION_BEARER_KEY) ??
+      '';
   } catch {
     cachedSessionToken = '';
   }
@@ -23,8 +26,13 @@ function loadSessionToken(): string {
 function saveSessionToken(token: string): void {
   cachedSessionToken = token;
   try {
-    if (!token) window.sessionStorage.removeItem(SESSION_BEARER_KEY);
-    else window.sessionStorage.setItem(SESSION_BEARER_KEY, token);
+    if (!token) {
+      window.localStorage.removeItem(SESSION_BEARER_KEY);
+      window.sessionStorage.removeItem(SESSION_BEARER_KEY);
+    } else {
+      window.localStorage.setItem(SESSION_BEARER_KEY, token);
+      window.sessionStorage.setItem(SESSION_BEARER_KEY, token);
+    }
   } catch {
     // ignore storage restrictions
   }
@@ -131,24 +139,45 @@ async function apiFetch<T>(
 }
 
 export async function checkBackendHealth(): Promise<{ online: boolean; security?: Record<string, unknown> }> {
-  const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>(
-    '/api/health',
-    {},
-    IS_REMOTE_API ? 35000 : 1500
-  );
-  return { online: res.ok && res.data?.status === 'ok', security: res.data?.security };
+  const maxAttempts = IS_REMOTE_API ? 5 : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const res = await apiFetch<{ status: string; security?: Record<string, unknown> }>(
+      '/api/health',
+      {},
+      IS_REMOTE_API ? 16000 : 1500
+    );
+    if (res.ok && res.data?.status === 'ok') {
+      return { online: true, security: res.data.security };
+    }
+    // Retry automatically while Render Free Tier is booting (status 0 / 502 / 503 / 504)
+    if (IS_REMOTE_API && (res.status === 0 || res.status >= 500) && attempt < maxAttempts - 1) {
+      await new Promise((r) => setTimeout(r, 3000));
+      continue;
+    }
+    break;
+  }
+  return { online: false };
 }
 
 export async function getCurrentUser(): Promise<CloudUser | null> {
-  const res = await apiFetch<{ user: CloudUser; csrfToken: string; sessionToken?: string }>(
-    '/api/auth/me',
-    {},
-    IS_REMOTE_API ? 15000 : 2500
-  );
-  if (res.ok && res.data) {
-    cachedCsrfToken = res.data.csrfToken;
-    if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
-    return res.data.user;
+  const maxAttempts = IS_REMOTE_API ? 3 : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const res = await apiFetch<{ user: CloudUser; csrfToken: string; sessionToken?: string }>(
+      '/api/auth/me',
+      {},
+      IS_REMOTE_API ? 16000 : 2500
+    );
+    if (res.ok && res.data) {
+      cachedCsrfToken = res.data.csrfToken;
+      if (res.data.sessionToken) saveSessionToken(res.data.sessionToken);
+      return res.data.user;
+    }
+    if (res.status === 401 || res.status === 403) return null;
+    if (IS_REMOTE_API && (res.status === 0 || res.status >= 500) && attempt < maxAttempts - 1) {
+      await new Promise((r) => setTimeout(r, 2500));
+      continue;
+    }
+    break;
   }
   return null;
 }
@@ -217,8 +246,22 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export async function listCloudSaves(): Promise<CloudSlotSummary[]> {
-  const res = await apiFetch<{ slots: CloudSlotSummary[] }>('/api/saves');
-  return res.ok && res.data ? res.data.slots : [];
+  const maxAttempts = IS_REMOTE_API ? 3 : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const res = await apiFetch<{ slots: CloudSlotSummary[] }>(
+      '/api/saves',
+      {},
+      IS_REMOTE_API ? 16000 : 5000
+    );
+    if (res.ok && res.data) return res.data.slots;
+    if (res.status === 401 || res.status === 403) return [];
+    if (IS_REMOTE_API && (res.status === 0 || res.status >= 500) && attempt < maxAttempts - 1) {
+      await new Promise((r) => setTimeout(r, 2500));
+      continue;
+    }
+    break;
+  }
+  return [];
 }
 
 export async function uploadCloudSave(

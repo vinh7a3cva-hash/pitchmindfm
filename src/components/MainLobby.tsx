@@ -12,6 +12,7 @@ import {
   Music,
   Play,
   Plus,
+  RefreshCw,
   Shield,
   ShieldCheck,
   Trash2,
@@ -40,9 +41,11 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
     leagues,
     clubsById,
     playersById,
+    cloudSyncing,
     backendOnline,
     currentAccount,
     saveSlots,
+    refreshAccountSlots,
     loginAccountSession,
     registerAccountSession,
     logoutAccountSession,
@@ -173,6 +176,13 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
             )}
           </button>
 
+          {cloudSyncing && (
+            <span className="px-3 py-2 rounded-xl bg-sky-950/80 border border-sky-500/40 text-sky-200 font-semibold inline-flex items-center gap-2 text-xs">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-400" />
+              <span>Đang kết nối Cloud &amp; nạp ô lưu...</span>
+            </span>
+          )}
+
           {currentAccount && (
             <>
               <button
@@ -221,17 +231,29 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
       {currentAccount && showSlotManager && (
         <div className="max-w-7xl w-full mx-auto px-6 pt-5 fm-fade-in">
           <div className="fm-surface rounded-2xl p-4 space-y-3 border-amber-400/35">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="font-bold text-sm text-white flex items-center gap-2">
                 <FolderOpen className="w-4 h-4 text-amber-400" />
                 <span>5 Ô Tiến trình của tài khoản @{currentAccount.username}</span>
               </div>
-              <button
-                onClick={() => setShowSlotManager(false)}
-                className="text-xs text-slate-400 hover:text-white cursor-pointer"
-              >
-                Đóng
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    playUiClick();
+                    void refreshAccountSlots();
+                  }}
+                  className="text-xs text-sky-300 hover:text-sky-200 inline-flex items-center gap-1 font-semibold cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
+                  Đồng bộ Cloud
+                </button>
+                <button
+                  onClick={() => setShowSlotManager(false)}
+                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
               {SAVE_SLOT_IDS.map((slotId, idx) => {
