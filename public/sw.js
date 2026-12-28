@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pitchmind-fm-v44-20261228';
+const CACHE_NAME = 'pitchmind-fm-v45-20261228';
 const MAX_CACHE_ENTRIES = 90;
 
 const CORE_ASSETS = [
@@ -95,12 +95,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first (bypassing browser HTTP disk cache!) for HTML navigation & /data/* files
+  // Network-first for HTML navigation & /data/* files
+  // IMPORTANT: use request.url (string), NEVER fetch(request, init) on a navigate Request (throws TypeError in Chrome!)
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const fresh = await fetch(request, { cache: 'no-cache' });
+        const fresh = await fetch(request.url, {
+          cache: 'no-cache',
+          credentials: 'same-origin',
+        });
         if (fresh.status === 200 && fresh.type === 'basic') {
           await cache.put(request, fresh.clone());
           void trimCache(cache, MAX_CACHE_ENTRIES);
