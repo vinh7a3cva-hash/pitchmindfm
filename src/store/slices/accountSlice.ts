@@ -98,21 +98,21 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
     const clubsById: Record<string, Club> = {};
     for (const c of clubs) clubsById[c.id] = c;
 
+    // Hydrate mutable runtime defaults in-place on freshly parsed objects (avoids doubling 6,296 player objects in RAM!)
     const playersById: Record<string, Player> = {};
-    for (const p of players) {
-      playersById[p.id] = {
-        ...p,
-        stamina: 100,
-        morale: 78,
-        yellowCards: 0,
-        redCards: 0,
-        suspendedMatches: 0,
-        injuredWeeks: 0,
-        goals: 0,
-        assists: 0,
-        appearances: 0,
-        recentRatings: [],
-      };
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      p.stamina = 100;
+      p.morale = 78;
+      p.yellowCards = 0;
+      p.redCards = 0;
+      p.suspendedMatches = 0;
+      p.injuredWeeks = 0;
+      p.goals = 0;
+      p.assists = 0;
+      p.appearances = 0;
+      p.recentRatings = [];
+      playersById[p.id] = p;
     }
 
     const managersById: Record<string, Manager> = {};
