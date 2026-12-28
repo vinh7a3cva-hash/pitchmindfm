@@ -545,9 +545,10 @@ export function LeagueTableView() {
                                 <button
                                   onClick={() => setScoutToast(scoutPlayer(pl.id))}
                                   className="px-2 py-1 rounded bg-sky-600/80 hover:bg-sky-500 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  title="Check chính xác CA, PA & chỉ số ẩn"
                                 >
                                   <Binoculars className="w-3 h-3" />
-                                  Soi
+                                  Check
                                 </button>
                               )}
                               <button

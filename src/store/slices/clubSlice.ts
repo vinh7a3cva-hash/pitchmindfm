@@ -644,14 +644,14 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     const p = playersById[playerId];
     if (!p) return { ok: false, message: 'Không tìm thấy cầu thủ.' };
     if (scoutedPlayerIds.includes(playerId)) {
-      return { ok: true, message: `Đã có báo cáo trinh sát đầy đủ về ${p.name}.` };
+      return { ok: true, message: `Đã Check đầy đủ chỉ số của ${p.name}.` };
     }
     const scoutStars = staff.find((s) => s.role === 'scout')?.stars ?? 3;
-    const weeklyQuota = scoutStars * 2 + 1; // 3★=7, 4★=9, 5★=11 scouts/week
+    const weeklyQuota = scoutStars * 2 + 1; // 3★=7, 4★=9, 5★=11 checks/week
     if (scoutsUsedThisWeek >= weeklyQuota) {
       return {
         ok: false,
-        message: `Đã hết ${weeklyQuota} lượt tuyển trạch tuần này (Nâng cấp Chief Scout để tăng số lượt soi/tuần!).`,
+        message: `Đã hết ${weeklyQuota} lượt Check tuần này (Nâng cấp Chief Scout để tăng số lượt Check/tuần!).`,
       };
     }
     set({
@@ -661,7 +661,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     void get().saveGame();
     return {
       ok: true,
-      message: `Trưởng Tuyển trạch hoàn tất báo cáo: ${p.name} — CA ${p.ca} / PA ${p.pa} (Đã mở khóa toàn bộ chỉ số ẩn!).`,
+      message: `Đã Check xong ${p.name} — CA ${p.ca} / PA ${p.pa} (Mở khóa toàn bộ chỉ số ẩn!).`,
     };
   },
 

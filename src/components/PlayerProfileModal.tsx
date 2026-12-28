@@ -165,7 +165,7 @@ export function PlayerProfileModal({ player, onClose }: Props) {
                 Hồ sơ Trinh sát Ẩn (Fog of War)
               </div>
               <p className="text-slate-400">
-                Chỉ số tiềm năng (PA) và 6 chỉ số ẩn (Thái độ, Trung thành, Tỉ lệ chấn thương...) đang được ẩn. Cử Scout đi soi để mở khóa toàn bộ báo cáo!
+                Chỉ số tiềm năng (PA) và 6 chỉ số ẩn (Thái độ, Trung thành, Tỉ lệ chấn thương...) đang được ẩn. Bấm Check để mở khóa toàn bộ báo cáo!
               </p>
               {scoutMsg && <p className="text-amber-300 font-semibold">{scoutMsg}</p>}
             </div>
@@ -176,7 +176,7 @@ export function PlayerProfileModal({ player, onClose }: Props) {
               }}
               className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer shrink-0"
             >
-              Cử Scout soi ngay
+              Check chỉ số ngay
             </button>
           </div>
         ) : (

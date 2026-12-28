@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRightLeft, Binoculars, Handshake, Search, SlidersHorizontal, Wallet } from 'lucide-react';
+import { ArrowRightLeft, Binoculars, Globe, Handshake, RefreshCw, Search, SlidersHorizontal, Sparkles, Star, Wallet } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import {
   computeAskingPrice,
@@ -38,7 +38,7 @@ export function TransferMarketView() {
     adjustBudgetSlider,
   } = useGameStore();
 
-  const [subTab, setSubTab] = useState<'market' | 'bids' | 'sell' | 'history'>('market');
+  const [subTab, setSubTab] = useState<'market' | 'youth_scout' | 'bids' | 'sell' | 'history'>('market');
   const [actionToast, setActionToast] = useState<{ ok: boolean; message: string } | null>(null);
   const [query, setQuery] = useState('');
   const [posFilter, setPosFilter] = useState('ALL');
@@ -46,6 +46,14 @@ export function TransferMarketView() {
   const [minCa, setMinCa] = useState(72);
   const [sortBy, setSortBy] = useState<'ca_desc' | 'value_desc' | 'value_asc' | 'pa_desc' | 'age_asc'>('ca_desc');
   const [onlyLoanable, setOnlyLoanable] = useState(false);
+
+  // Youth Scout Mode (16-23yo) state
+  const [youthRegion, setYouthRegion] = useState<'all' | 'europe' | 'south_america' | 'africa' | 'asia_other'>('all');
+  const [youthPos, setYouthPos] = useState('ALL');
+  const [youthMaxAge, setYouthMaxAge] = useState(21);
+  const [youthSearch, setYouthSearch] = useState('');
+  const [youthBatchSeed, setYouthBatchSeed] = useState(1);
+  const [youthOnlyExternal, setYouthOnlyExternal] = useState(false);
 
   // 2-Step Negotiation Modal State
   const [inspectPlayer, setInspectPlayer] = useState<Player | null>(null);
@@ -112,6 +120,59 @@ export function TransferMarketView() {
       .filter((p) => p.clubId === userClubId)
       .sort((a, b) => b.marketValueEur - a.marketValueEur);
   }, [playersById, userClubId]);
+
+  const youthRegionMatches = (nation: string, region: typeof youthRegion) => {
+    if (region === 'all') return true;
+    const n = (nation || '').toLowerCase();
+    const sa = ['brazil', 'argentina', 'uruguay', 'colombia', 'ecuador', 'chile', 'paraguay', 'peru', 'venezuela', 'bolivia'];
+    const af = ['nigeria', 'morocco', 'senegal', 'ivory coast', 'côte', 'ghana', 'cameroon', 'egypt', 'algeria', 'mali', 'tunisia', 'south africa', 'guinea', 'burkina', 'congo', 'gambia', 'angola', 'zambia', 'kenya'];
+    const eu = ['england', 'france', 'spain', 'germany', 'italy', 'portugal', 'netherlands', 'belgium', 'croatia', 'serbia', 'poland', 'denmark', 'sweden', 'norway', 'switzerland', 'austria', 'czech', 'turkey', 'ukraine', 'scotland', 'wales', 'ireland', 'greece', 'romania', 'hungary', 'slovakia', 'slovenia', 'finland', 'iceland', 'georgia', 'albania', 'bosnia', 'bulgaria', 'russia', 'united kingdom'];
+    if (region === 'south_america') return sa.some((k) => n.includes(k));
+    if (region === 'africa') return af.some((k) => n.includes(k));
+    if (region === 'europe') return eu.some((k) => n.includes(k));
+    return !sa.some((k) => n.includes(k)) && !af.some((k) => n.includes(k)) && !eu.some((k) => n.includes(k));
+  };
+
+  const youthPoolStats = useMemo(() => {
+    const allU23 = Object.values(playersById).filter((p) => p.age >= 16 && p.age <= 23 && p.clubId !== userClubId);
+    const externalU23 = allU23.filter((p) => p.leagueId === 'youth_pool');
+    return { total: allU23.length, external: externalU23.length };
+  }, [playersById, userClubId]);
+
+  const scoutedYouthBatch = useMemo(() => {
+    if (!userClubId) return [];
+    const q = youthSearch.trim().toLowerCase();
+    const candidates = Object.values(playersById)
+      .filter((p) => p.clubId !== userClubId && p.age >= 16 && p.age <= youthMaxAge)
+      .filter((p) => (youthOnlyExternal ? p.leagueId === 'youth_pool' : true))
+      .filter((p) => (youthPos === 'ALL' ? true : p.positionGroup === youthPos))
+      .filter((p) => youthRegionMatches(p.nation, youthRegion))
+      .filter((p) =>
+        q === ''
+          ? true
+          : p.name.toLowerCase().includes(q) ||
+            p.nation.toLowerCase().includes(q) ||
+            p.clubName.toLowerCase().includes(q)
+      );
+
+    // Deterministic seeded shuffle weighted by PA + Chief Scout stars so every Scout Mission discovers fresh gems!
+    const scored = candidates.map((p) => {
+      let h = 2166136261 ^ youthBatchSeed * 374761393;
+      for (let i = 0; i < p.id.length; i++) {
+        h ^= p.id.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const rand = ((h >>> 0) % 1000) / 1000;
+      const scoutSkillWeight = 0.35 + scoutStars * 0.1;
+      const gemScore = (p.pa - 72) * scoutSkillWeight + (p.leagueId === 'youth_pool' ? 2.5 : 0) + rand * 14;
+      return { p, gemScore };
+    });
+
+    return scored
+      .sort((a, b) => (q ? b.p.pa - a.p.pa : b.gemScore - a.gemScore))
+      .slice(0, 24)
+      .map((x) => x.p);
+  }, [playersById, userClubId, youthMaxAge, youthOnlyExternal, youthPos, youthRegion, youthSearch, youthBatchSeed, scoutStars]);
 
   if (!userClub || !userClubId) return null;
 
@@ -219,7 +280,7 @@ export function TransferMarketView() {
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/35 text-sky-300 font-semibold">
               <Binoculars className="w-3.5 h-3.5 text-indigo-300" />
-              Lượt Scout tuần này: {Math.max(0, scoutQuota - scoutsUsedThisWeek)}/{scoutQuota}
+              Lượt Check tuần này: {Math.max(0, scoutQuota - scoutsUsedThisWeek)}/{scoutQuota}
             </span>
           </div>
         </div>
@@ -272,7 +333,8 @@ export function TransferMarketView() {
       {/* Sub-tabs */}
       <div className="flex flex-wrap gap-2 text-xs">
         {[
-          ['market', 'Tìm kiếm, Mua & Mượn về'],
+          ['market', 'Thị trường, Mua & Mượn'],
+          ['youth_scout', `Scout Cầu thủ Trẻ 16–23t (${youthPoolStats.total})`],
           [
             'bids',
             `Lời hỏi mua từ AI (${incomingBids.filter((b) => b.status === 'pending').length})`,
@@ -285,7 +347,11 @@ export function TransferMarketView() {
             onClick={() => setSubTab(id as typeof subTab)}
             className={`px-3.5 py-2 rounded-lg font-semibold cursor-pointer transition ${
               subTab === id
-                ? 'bg-emerald-600 text-white'
+                ? id === 'youth_scout'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-emerald-600 text-white'
+                : id === 'youth_scout'
+                ? 'bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25'
                 : id === 'bids' && incomingBids.some((b) => b.status === 'pending')
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/45 hover:bg-amber-500/30'
                 : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
@@ -295,6 +361,195 @@ export function TransferMarketView() {
           </button>
         ))}
       </div>
+
+      {/* Sub-tab NEW: Youth Scouting Mode (16-23yo Real-World Prospects) */}
+      {subTab === 'youth_scout' && (
+        <div className="bg-slate-900 border border-sky-500/35 rounded-xl p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-sky-400 flex items-center gap-2">
+                <Sparkles className="w-5 h-5" />
+                Chế độ Scout Cầu thủ Trẻ Toàn cầu (16–23 tuổi)
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Khám phá kho dữ liệu <strong className="text-slate-200">{youthPoolStats.total.toLocaleString()}</strong> cầu thủ U23 (gồm <strong className="text-sky-300">{youthPoolStats.external.toLocaleString()}</strong> tài năng trẻ quốc tế 16–23t bổ sung ngoài các giải chính). Cử Trưởng Tuyển trạch ({scoutStars}★) săn ngọc thô, sau đó bấm <strong className="text-emerald-300">Check</strong> để mở khóa chính xác CA/PA!
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setYouthBatchSeed((s) => s + 1)}
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow-lg shadow-sky-950/50 transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Cử Scout tìm đợt mới (24 tài năng)
+            </button>
+          </div>
+
+          {/* Youth Scout Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={youthSearch}
+                onChange={(e) => setYouthSearch(e.target.value)}
+                placeholder="Tìm tên, quốc tịch, CLB..."
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-2"
+              />
+            </div>
+
+            <div className="relative">
+              <Globe className="w-3.5 h-3.5 text-sky-400 absolute left-3 top-2.5" />
+              <select
+                value={youthRegion}
+                onChange={(e) => setYouthRegion(e.target.value as typeof youthRegion)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-2"
+              >
+                <option value="all">Khu vực: Toàn cầu</option>
+                <option value="europe">Châu Âu (Europe)</option>
+                <option value="south_america">Nam Mỹ (South America)</option>
+                <option value="africa">Châu Phi (Africa)</option>
+                <option value="asia_other">Châu Á, Bắc Mỹ &amp; Khác</option>
+              </select>
+            </div>
+
+            <select
+              value={youthPos}
+              onChange={(e) => setYouthPos(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
+            >
+              <option value="ALL">Mọi vị trí</option>
+              <option value="GK">Thủ môn (GK)</option>
+              <option value="DEF">Hậu vệ (DEF)</option>
+              <option value="DM">Tiền vệ trụ (DM)</option>
+              <option value="CM">Tiền vệ trung tâm (CM)</option>
+              <option value="AM">Tiền vệ công (AM)</option>
+              <option value="W">Chạy cánh (W)</option>
+              <option value="ST">Tiền đạo (ST)</option>
+            </select>
+
+            <div className="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">
+              <span className="text-slate-400 whitespace-nowrap">Tuổi ≤ {youthMaxAge}</span>
+              <input
+                type="range"
+                min={16}
+                max={23}
+                value={youthMaxAge}
+                onChange={(e) => setYouthMaxAge(Number(e.target.value))}
+                className="w-full accent-sky-500"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setYouthOnlyExternal((v) => !v)}
+              className={`px-3 py-2 rounded-lg border font-semibold cursor-pointer transition ${
+                youthOnlyExternal
+                  ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300'
+                  : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'
+              }`}
+            >
+              {youthOnlyExternal ? '✓ Chỉ nguồn Học viện Quốc tế' : 'Lọc: Nguồn Học viện Quốc tế'}
+            </button>
+          </div>
+
+          {/* Youth Scout Discovered Cards */}
+          {scoutedYouthBatch.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-500">
+              Không tìm thấy cầu thủ trẻ nào khớp bộ lọc. Hãy mở rộng khu vực hoặc độ tuổi!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
+              {scoutedYouthBatch.map((p) => {
+                const revealed = isPlayerRevealed(p);
+                const starRating = p.pa >= 90 ? 5 : p.pa >= 85 ? 4 : p.pa >= 80 ? 3 : 2;
+                const isExternal = p.leagueId === 'youth_pool';
+                const canSignNow =
+                  isExternal ||
+                  !p.clubId ||
+                  !clubsById[p.clubId] ||
+                  (windowState !== 'closed' && !(ffpTransferBanActive && windowState === 'summer'));
+                return (
+                  <div
+                    key={p.id}
+                    className="bg-slate-950/85 border border-slate-800 hover:border-sky-500/45 rounded-xl p-3.5 space-y-2.5 transition"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <PlayerAvatar player={p} size="md" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-100 truncate flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 text-[10px] font-bold">
+                              {p.position}
+                            </span>
+                            <span className="truncate">{p.name}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {p.age} tuổi • {p.nation}
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate">
+                            {isExternal ? 'Học viện / Tự do (Ký €0)' : p.clubName}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="flex items-center justify-end gap-0.5 text-amber-400" title="Đánh giá tiềm năng sơ bộ của Scout">
+                          {Array.from({ length: starRating }).map((_, idx) => (
+                            <Star key={idx} className="w-3 h-3 fill-amber-400" />
+                          ))}
+                        </div>
+                        <div className="text-[11px] font-bold mt-1">
+                          {revealed ? (
+                            <span className="text-emerald-400">
+                              CA {p.ca} / PA {p.pa}
+                            </span>
+                          ) : (
+                            <span className="text-amber-300">
+                              ~{Math.max(50, p.ca - 3)}–{Math.min(95, p.ca + 3)} / PA ???
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                      <span className="text-[11px] text-emerald-400 font-semibold">
+                        {isExternal ? 'Miễn phí (€0)' : formatMoney(p.marketValueEur)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {!revealed && (
+                          <button
+                            onClick={() => setActionToast(scoutPlayer(p.id))}
+                            className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            title="Check chính xác CA, PA & chỉ số ẩn"
+                          >
+                            <Binoculars className="w-3 h-3" />
+                            Check
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setInspectPlayer(p)}
+                          className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                        >
+                          Hồ sơ
+                        </button>
+                        <button
+                          disabled={!canSignNow}
+                          onClick={() => openNegotiation(p)}
+                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          {isExternal ? 'Ký ngay' : 'Mua'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Sub-tab 1: Scout & Buy */}
       {subTab === 'market' && (
@@ -465,7 +720,7 @@ export function TransferMarketView() {
                             {p.ca} <span className="text-slate-500">/ {p.pa}</span>
                           </>
                         ) : (
-                          <span className="text-amber-300" title="Cử Scout để soi chính xác CA & PA">
+                          <span className="text-amber-300" title="Bấm Check để xem chính xác CA & PA">
                             ~{estLow}-{estHigh} <span className="text-slate-500">/ ???</span>
                           </span>
                         )}
@@ -491,10 +746,10 @@ export function TransferMarketView() {
                             <button
                               onClick={() => setActionToast(scoutPlayer(p.id))}
                               className="px-2 py-1 rounded bg-sky-600/80 hover:bg-sky-500 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              title="Cử Scout soi báo cáo đầy đủ CA, PA & chỉ số ẩn"
+                              title="Check báo cáo đầy đủ CA, PA & chỉ số ẩn"
                             >
                               <Binoculars className="w-3 h-3" />
-                              Soi
+                              Check
                             </button>
                           )}
                           <button
