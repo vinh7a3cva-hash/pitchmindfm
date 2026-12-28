@@ -57,8 +57,8 @@ const MatchDayView = lazy(() => import('./components/MatchDayView').then((m) => 
 function TabFallback() {
   return (
     <div className="fm-surface rounded-2xl p-12 text-center text-xs text-slate-400">
-      <div className="w-7 h-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
-      Đang tải giao diện...
+      <div className="w-7 h-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+      Loading...
     </div>
   );
 }
@@ -210,9 +210,9 @@ export function App() {
   if (!loaded || loading) {
     return (
       <div className="min-h-screen text-slate-200 flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <div className="w-11 h-11 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-300">Đang nạp dữ liệu 11 giải đấu mùa 2026/27...</p>
+        <div className="text-center space-y-2.5">
+          <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium text-slate-400">Loading...</p>
         </div>
       </div>
     );

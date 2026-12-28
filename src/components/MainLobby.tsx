@@ -177,9 +177,9 @@ export function MainLobby({ onOpenMusic, onOpenClubSelect }: MainLobbyProps) {
           </button>
 
           {cloudSyncing && (
-            <span className="px-3 py-2 rounded-xl bg-sky-950/80 border border-sky-500/40 text-sky-200 font-semibold inline-flex items-center gap-2 text-xs">
+            <span className="px-2.5 py-2 rounded-xl bg-sky-950/80 border border-sky-500/40 text-sky-200 font-semibold inline-flex items-center gap-1.5 text-xs">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-400" />
-              <span>Đang kết nối Cloud &amp; nạp ô lưu...</span>
+              <span>Loading...</span>
             </span>
           )}
 

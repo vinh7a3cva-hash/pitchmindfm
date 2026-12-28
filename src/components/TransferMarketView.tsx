@@ -651,7 +651,7 @@ export function TransferMarketView() {
               return (
                 <div
                   key={p.id}
-                  className="bg-slate-950/85 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                  className="mobile-card-item bg-slate-950/85 border border-slate-800 rounded-xl p-3 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button

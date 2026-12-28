@@ -343,12 +343,19 @@ export function MatchDayView() {
 
   const activeFixtureId = liveSession?.fixtureId ?? null;
 
-  // Smooth 60fps FM 2D Broadcast Canvas Renderer (persistent loop — never tears down on match ticks)
+  // Smooth FM 2D Broadcast Canvas Renderer (60fps desktop / 30fps mobile for cool, lag-free phones)
   useEffect(() => {
     if (!activeFixtureId) return;
     let rafId = 0;
+    let lastDrawAt = 0;
 
     const renderFrame = (now: number) => {
+      const isCompactMobile = window.innerWidth < 768;
+      if (isCompactMobile && now - lastDrawAt < 32) {
+        rafId = window.requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastDrawAt = now;
       const session = liveSessionRef.current;
       const canvas = canvasRef.current;
       if (!canvas || !session) {
