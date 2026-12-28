@@ -966,6 +966,10 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
     set({
       clubsById: nextClubs,
       playersById: nextPlayers,
+      youthAcademy: get().youthAcademy.map((y) => ({
+        ...y,
+        age: Math.min(19, y.age + 1),
+      })),
       seasonYear: seasonYear + 1,
       currentWeek: 1,
       maxWeeks: Math.max(...newFixtures.map((f) => f.week)),

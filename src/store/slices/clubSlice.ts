@@ -1,4 +1,20 @@
-import type { NewsItem, StaffSlot, Tactics } from '../../types/game';
+import type { NewsItem, Player, StaffSlot, Tactics } from '../../types/game';
+
+/** Copy-on-write helper: clones ONLY the 1 target player instead of deep-cloning all 6,296 players (~99.9% less RAM!). */
+function cloneOnePlayer(playersById: Record<string, Player>, playerId: string): Record<string, Player> {
+  const target = playersById[playerId];
+  if (!target) return playersById;
+  return { ...playersById, [playerId]: structuredClone(target) };
+}
+
+/** Copy-on-write helper: clones ONLY players belonging to a single club (~25 players instead of 6,296). */
+function cloneClubSquad(playersById: Record<string, Player>, clubId: string): Record<string, Player> {
+  const next = { ...playersById };
+  for (const [pid, p] of Object.entries(playersById)) {
+    if (p.clubId === clubId) next[pid] = structuredClone(p);
+  }
+  return next;
+}
 import { generateSeasonCups } from '../../engine/cupEngine';
 import { getDefaultTrackForPlayer } from '../../engine/developmentEngine';
 import {
@@ -45,7 +61,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
   submitPressConference: (option, fixtureKey) => {
     const { userClubId, currentWeek, playersById, managerSupport, news } = get();
     if (!userClubId) return;
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneClubSquad(playersById, userClubId);
     for (const p of Object.values(nextPlayers)) {
       if (p.clubId === userClubId) {
         p.morale = Math.max(25, Math.min(100, (p.morale ?? 78) + option.moraleDelta));
@@ -262,7 +278,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
       news,
     } = get();
     if (!userClubId) return;
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const player = nextPlayers[playerId];
     const parentClub = clubsById[userClubId];
     const destClub = clubsById[targetClubId];
@@ -332,7 +348,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
   recallLoanedPlayer: (playerId) => {
     const { userClubId, currentWeek, clubsById, playersById, news } = get();
     if (!userClubId) return;
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const player = nextPlayers[playerId];
     const parentClub = clubsById[userClubId];
     if (!player || !parentClub || player.loanInfo?.parentClubId !== userClubId) return;
@@ -375,7 +391,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
       return { ok: false, message: 'CLB đang chịu án cấm chuyển nhượng Hè do vi phạm FFP!' };
     }
     const nextClubs = structuredClone(clubsById);
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const buyer = nextClubs[userClubId];
     const player = nextPlayers[playerId];
     if (!buyer || !player || !player.clubId || player.clubId === userClubId) {
@@ -451,7 +467,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
   renewPlayerContract: (playerId, newWeeklyWageEur, years) => {
     const { userClubId, currentWeek, seasonYear, playersById, news } = get();
     if (!userClubId) return { ok: false, message: 'Chưa chọn CLB.' };
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const player = nextPlayers[playerId];
     if (!player || player.clubId !== userClubId) {
       return { ok: false, message: 'Cầu thủ không thuộc đội hình của bạn.' };
@@ -545,7 +561,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     }
 
     const nextClubs = structuredClone(clubsById);
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, bid.playerId);
     const seller = nextClubs[userClubId];
     const buyer = nextClubs[bid.buyerClubId];
     const player = nextPlayers[bid.playerId];
@@ -625,7 +641,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     if (currentWeek - lastTeamMeetingWeek < 4) {
       return `Đội vừa họp gần đây. Hãy chờ thêm ${4 - (currentWeek - lastTeamMeetingWeek)} tuần nữa.`;
     }
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneClubSquad(playersById, userClubId);
     const squad = Object.values(nextPlayers).filter((p) => p.clubId === userClubId);
     // Dressing room leaders amplify morale ripple!
     const leaders = squad.filter((p) => p.hierarchyTier === 'team_leader');
@@ -883,7 +899,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     } = get();
     if (!userClubId) return;
     const nextClubs = structuredClone(clubsById);
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const buyer = nextClubs[userClubId];
     const player = nextPlayers[playerId];
     if (!buyer || !player) return;
@@ -948,7 +964,7 @@ export const createClubSlice: StoreSlice<ClubSlice> = (set, get) => ({
     } = get();
     if (!userClubId) return;
     const nextClubs = structuredClone(clubsById);
-    const nextPlayers = structuredClone(playersById);
+    const nextPlayers = cloneOnePlayer(playersById, playerId);
     const seller = nextClubs[userClubId];
     const player = nextPlayers[playerId];
     if (!seller || !player || player.clubId !== userClubId) return;

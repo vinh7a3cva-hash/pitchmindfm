@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import {
   VALID_SLOT_RE,
@@ -35,10 +36,19 @@ const DEFAULT_ORIGINS = new Set([
 ]);
 
 function sendJson(res, statusCode, body) {
-  const raw = JSON.stringify(body);
+  const raw = Buffer.from(JSON.stringify(body), 'utf8');
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Length', Buffer.byteLength(raw));
+  const acceptEnc = String(res.req?.headers?.['accept-encoding'] ?? '');
+  if (raw.length >= 2048 && acceptEnc.includes('gzip')) {
+    const gz = zlib.gzipSync(raw, { level: 6 });
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Content-Length', gz.length);
+    res.end(gz);
+    return;
+  }
+  res.setHeader('Content-Length', raw.length);
   res.end(raw);
 }
 

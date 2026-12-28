@@ -36,13 +36,13 @@ import { getTransferWindowState } from './engine/transferEngine';
 import { ClubSelect } from './components/ClubSelect';
 import { MainLobby, type CareerPresetMode } from './components/MainLobby';
 import { OverviewHub } from './components/OverviewHub';
-import { PreMatchLobbyView } from './components/PreMatchLobbyView';
-import { TacticsBoard } from './components/TacticsBoard';
 import { ClubBadge } from './components/MediaBadges';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { MusicPlayerDrawer } from './components/MusicPlayerDrawer';
 
-// Code-split secondary views via React.lazy for fast initial load!
+// Code-split views via React.lazy (protected by vite:preloadError + SW controllerchange auto-recovery)
+const PreMatchLobbyView = lazy(() => import('./components/PreMatchLobbyView').then((m) => ({ default: m.PreMatchLobbyView })));
+const TacticsBoard = lazy(() => import('./components/TacticsBoard').then((m) => ({ default: m.TacticsBoard })));
 const SetPiecesView = lazy(() => import('./components/SetPiecesView').then((m) => ({ default: m.SetPiecesView })));
 const TrainingView = lazy(() => import('./components/TrainingView').then((m) => ({ default: m.TrainingView })));
 const DressingRoomView = lazy(() => import('./components/DressingRoomView').then((m) => ({ default: m.DressingRoomView })));
@@ -592,9 +592,9 @@ export function App() {
         {/* Active View Area (Extra bottom padding on mobile so Fixed Bottom Nav never overlaps content!) */}
         <main className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 pb-24 lg:pb-6">
           {activeTab === 'overview' && <OverviewHub />}
-          {activeTab === 'prematch' && <PreMatchLobbyView />}
-          {activeTab === 'tactics' && <TacticsBoard />}
           <Suspense fallback={<TabFallback />}>
+            {activeTab === 'prematch' && <PreMatchLobbyView />}
+            {activeTab === 'tactics' && <TacticsBoard />}
             {activeTab === 'setpieces' && <SetPiecesView />}
             {activeTab === 'training' && <TrainingView />}
             {activeTab === 'dressingroom' && <DressingRoomView />}

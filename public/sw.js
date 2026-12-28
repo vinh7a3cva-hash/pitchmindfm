@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pitchmind-fm-v41-20261228';
+const CACHE_NAME = 'pitchmind-fm-v42-20261228';
 const MAX_CACHE_ENTRIES = 90;
 
 const CORE_ASSETS = [
@@ -8,10 +8,6 @@ const CORE_ASSETS = [
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
   '/icons/icon.svg',
-  '/data/leagues.json',
-  '/data/clubs.json',
-  '/data/players.gz',
-  '/data/managers.json',
 ];
 
 async function trimCache(cache, maxEntries) {
@@ -99,18 +95,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with cache fallback for HTML navigation and database JSON files
+  // Network-first (bypassing browser HTTP disk cache!) for HTML navigation & /data/* files
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const fresh = await fetch(request);
+        const fresh = await fetch(request, { cache: 'no-cache' });
         if (fresh.status === 200 && fresh.type === 'basic') {
           await cache.put(request, fresh.clone());
+          void trimCache(cache, MAX_CACHE_ENTRIES);
         }
         return fresh;
       } catch {
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreSearch: true });
         if (cached) return cached;
         if (request.mode === 'navigate') {
           const fallback = await cache.match('/index.html');

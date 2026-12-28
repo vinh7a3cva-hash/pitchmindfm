@@ -67,11 +67,13 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
       account: null,
     }));
 
+    const buildTag = typeof __BUILD_ID__ !== 'undefined' ? `?v=${__BUILD_ID__}` : '';
+    const fetchOpts: RequestInit = { cache: 'no-cache' };
     const [leaguesRes, clubsRes, playersRes, managersRes] = await Promise.all([
-      fetch('/data/leagues.json'),
-      fetch('/data/clubs.json'),
-      fetch('/data/players.gz'),
-      fetch('/data/managers.json'),
+      fetch(`/data/leagues.json${buildTag}`, fetchOpts),
+      fetch(`/data/clubs.json${buildTag}`, fetchOpts),
+      fetch(`/data/players.gz${buildTag}`, fetchOpts),
+      fetch(`/data/managers.json${buildTag}`, fetchOpts),
     ]);
     const leagues: League[] = await leaguesRes.json();
     const clubs: Club[] = await clubsRes.json();

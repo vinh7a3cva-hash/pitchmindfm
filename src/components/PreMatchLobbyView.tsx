@@ -283,12 +283,30 @@ export function PreMatchLobbyView() {
       });
     }
 
+    const getRecentForm = (cid: string): ('W' | 'D' | 'L')[] => {
+      const played = fixtures
+        .filter((f) => f.played && (f.homeClubId === cid || f.awayClubId === cid))
+        .sort((a, b) => b.week - a.week)
+        .slice(0, 5)
+        .reverse();
+      return played.map((f) => {
+        const gf = f.homeClubId === cid ? (f.homeGoals ?? 0) : (f.awayGoals ?? 0);
+        const ga = f.homeClubId === cid ? (f.awayGoals ?? 0) : (f.homeGoals ?? 0);
+        return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+      });
+    };
+
+    const homeForm = getRecentForm(homeId);
+    const awayForm = getRecentForm(awayId);
+
     return {
       compLabel,
       kind,
       isHome,
       homeClub: clubsById[homeId],
       awayClub: clubsById[awayId],
+      homeForm,
+      awayForm,
       oppClub,
       userTactics,
       oppTactics,
@@ -441,6 +459,25 @@ export function PreMatchLobbyView() {
                   {matchData.isHome ? matchData.userXiOvr : matchData.oppXiOvr}
                 </strong>
               </div>
+              {matchData.homeForm.length > 0 && (
+                <div className="flex items-center md:justify-end gap-1 mt-1">
+                  <span className="text-[10px] text-slate-500 mr-0.5">Phong độ:</span>
+                  {matchData.homeForm.map((r, i) => (
+                    <span
+                      key={i}
+                      className={`w-4 h-4 rounded text-[9px] font-black inline-flex items-center justify-center ${
+                        r === 'W'
+                          ? 'bg-emerald-500/25 text-emerald-300'
+                          : r === 'D'
+                          ? 'bg-slate-700 text-slate-300'
+                          : 'bg-rose-500/25 text-rose-300'
+                      }`}
+                    >
+                      {r === 'W' ? 'T' : r === 'D' ? 'H' : 'B'}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <ClubBadge club={matchData.homeClub} size="lg" />
           </div>
@@ -462,6 +499,25 @@ export function PreMatchLobbyView() {
                   {matchData.isHome ? matchData.oppXiOvr : matchData.userXiOvr}
                 </strong>
               </div>
+              {matchData.awayForm.length > 0 && (
+                <div className="flex items-center gap-1 mt-1">
+                  <span className="text-[10px] text-slate-500 mr-0.5">Phong độ:</span>
+                  {matchData.awayForm.map((r, i) => (
+                    <span
+                      key={i}
+                      className={`w-4 h-4 rounded text-[9px] font-black inline-flex items-center justify-center ${
+                        r === 'W'
+                          ? 'bg-emerald-500/25 text-emerald-300'
+                          : r === 'D'
+                          ? 'bg-slate-700 text-slate-300'
+                          : 'bg-rose-500/25 text-rose-300'
+                      }`}
+                    >
+                      {r === 'W' ? 'T' : r === 'D' ? 'H' : 'B'}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
