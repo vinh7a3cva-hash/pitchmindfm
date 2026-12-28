@@ -59,12 +59,19 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
   loadDatabase: async () => {
     if (get().loaded || get().loading) return;
     set({ loading: true });
-    const [leaguesRes, clubsRes, playersRes, managersRes, sessionInfo] = await Promise.all([
+
+    // Start waking up & restoring cloud session in the background so Render Free Tier cold-start
+    // NEVER blocks the initial page load (static data from Cloudflare CDN loads in < 1s!).
+    const sessionPromise = restoreAccountSession().catch(() => ({
+      backendOnline: false,
+      account: null,
+    }));
+
+    const [leaguesRes, clubsRes, playersRes, managersRes] = await Promise.all([
       fetch('/data/leagues.json'),
       fetch('/data/clubs.json'),
       fetch('/data/players.gz'),
       fetch('/data/managers.json'),
-      restoreAccountSession().catch(() => ({ backendOnline: false, account: null })),
     ]);
     const leagues: League[] = await leaguesRes.json();
     const clubs: Club[] = await clubsRes.json();
@@ -109,12 +116,10 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
     const managersById: Record<string, Manager> = {};
     for (const m of managers) managersById[m.id] = m;
 
+    // Show MainLobby immediately without waiting for Render backend cold-start!
     set({
       loaded: true,
       loading: false,
-      backendOnline: sessionInfo.backendOnline,
-      currentAccount: sessionInfo.account,
-      managerName: sessionInfo.account ? sessionInfo.account.username : 'HLV Trưởng',
       leagues,
       clubsById,
       playersById,
@@ -122,9 +127,22 @@ export const createAccountSlice: StoreSlice<AccountSlice> = (set, get) => ({
       managersById,
     });
 
-    if (sessionInfo.account) {
-      await get().refreshAccountSlots();
-    }
+    // Hydrate account & cloud save slots asynchronously once backend responds
+    void sessionPromise.then(async (sessionInfo) => {
+      const cur = get();
+      if (cur.currentAccount) {
+        set({ backendOnline: sessionInfo.backendOnline });
+        return;
+      }
+      set({
+        backendOnline: sessionInfo.backendOnline,
+        currentAccount: sessionInfo.account,
+        managerName: sessionInfo.account ? sessionInfo.account.username : cur.managerName,
+      });
+      if (sessionInfo.account) {
+        await get().refreshAccountSlots();
+      }
+    });
   },
 
   refreshAccountSlots: async () => {
