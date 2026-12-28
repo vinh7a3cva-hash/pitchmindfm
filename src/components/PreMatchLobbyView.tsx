@@ -406,26 +406,26 @@ export function PreMatchLobbyView() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={() => {
               playUiClick();
               setActiveTab('tactics');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer transition"
+            className="min-h-[42px] flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer transition"
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Chỉnh Đội hình (Sa bàn)</span>
+            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <span>Chỉnh Đội hình</span>
           </button>
           <button
             onClick={() => {
               playUiClick();
               playCurrentWeek();
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shadow-lg shadow-emerald-950/50 transition"
+            className="min-h-[42px] flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shadow-lg shadow-emerald-950/50 transition"
           >
-            <Play className="w-3.5 h-3.5" />
-            <span>Bắt đầu trận đấu ngay</span>
+            <Play className="w-3.5 h-3.5 shrink-0" />
+            <span>Bắt đầu Trận 2D</span>
           </button>
         </div>
       </div>

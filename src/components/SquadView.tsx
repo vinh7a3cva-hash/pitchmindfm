@@ -100,7 +100,128 @@ export function SquadView() {
               ))}
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Native Card List (< md) — Zero horizontal table scrolling! */}
+            <div className="md:hidden space-y-2.5 text-xs">
+              {squad.map((p) => {
+                const isYouth = p.age <= 23;
+                const caGrow = p.recentGrowth?.ca ?? 0;
+                const isLoanedIn = p.loanInfo?.loanClubId === userClubId;
+                const expiringSoon = !isLoanedIn && p.contractUntilYear <= seasonYear + 1;
+                const canLoan = !isLoanedIn && (p.injuredWeeks ?? 0) === 0 && squad.length > 16;
+                const stam = p.stamina ?? 100;
+                return (
+                  <div
+                    key={p.id}
+                    className="bg-slate-950/85 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setInspectPlayer(p)}
+                        className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                      >
+                        <PlayerAvatar player={p} size="md" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-100 truncate flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 text-[10px] font-bold">
+                              {p.position}
+                            </span>
+                            <span className="truncate">{p.name}</span>
+                            {p.setPieceRoles.isCaptain && (
+                              <span className="px-1 rounded bg-amber-500/20 text-amber-400 text-[10px] font-bold">
+                                C
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span>{p.age}t</span>
+                            <span>•</span>
+                            <span>{p.goals ?? 0}B / {p.assists ?? 0}KT</span>
+                            <span>•</span>
+                            {(p.injuredWeeks ?? 0) > 0 ? (
+                              <span className="text-amber-400 font-semibold">Chấn thương {p.injuredWeeks}t</span>
+                            ) : (p.suspendedMatches ?? 0) > 0 ? (
+                              <span className="text-rose-400 font-semibold">Treo giò {p.suspendedMatches}tr</span>
+                            ) : (
+                              <span className="text-emerald-400">Sẵn sàng</span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-bold text-slate-100">
+                          {p.ca}
+                          <span className="text-slate-500"> / {p.pa}</span>
+                          {caGrow > 0 && <span className="ml-1 text-emerald-400 text-[10px]">+{caGrow}</span>}
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {formatMoney(p.weeklyWageEur)}/t • HĐ {p.contractUntilYear}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Stamina bar */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-slate-500 w-12">Thể lực</span>
+                      <div className="flex-1 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className={`h-full ${
+                            stam >= 75 ? 'bg-emerald-500' : stam >= 55 ? 'bg-amber-400' : 'bg-rose-500'
+                          }`}
+                          style={{ width: `${stam}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-300 w-8 text-right">{stam}%</span>
+                    </div>
+
+                    {/* Touch-friendly Actions */}
+                    <div className="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-slate-800/80">
+                      <button
+                        onClick={() => setInspectPlayer(p)}
+                        className="min-h-[38px] px-2 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 font-semibold cursor-pointer"
+                      >
+                        Hồ sơ
+                      </button>
+                      {!isLoanedIn ? (
+                        <button
+                          onClick={() => {
+                            setRenewPlayer(p);
+                            setRenewWage(Math.round(Math.max(p.weeklyWageEur * 1.1, 10000) / 500) * 500);
+                            setRenewYears(3);
+                            setRenewFeedback(null);
+                          }}
+                          className={`min-h-[38px] px-2 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                            expiringSoon
+                              ? 'bg-amber-500/25 border border-amber-500/50 text-amber-200'
+                              : 'bg-slate-800 active:bg-slate-700 text-slate-200'
+                          }`}
+                        >
+                          Gia hạn
+                        </button>
+                      ) : (
+                        <span className="min-h-[38px] flex items-center justify-center text-[10px] text-sky-400 font-semibold">
+                          Đang mượn
+                        </span>
+                      )}
+                      <button
+                        disabled={!canLoan}
+                        onClick={() => setLoanModalPlayer(p)}
+                        className={`min-h-[38px] px-2 py-1.5 rounded-lg font-semibold disabled:opacity-35 cursor-pointer ${
+                          isYouth && !isLoanedIn
+                            ? 'bg-indigo-600/85 active:bg-indigo-500 text-white'
+                            : 'bg-slate-800 active:bg-slate-700 text-slate-200'
+                        }`}
+                      >
+                        Cho mượn
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-slate-400 border-b border-slate-800 text-left">

@@ -53,9 +53,9 @@ export function PlayerProfileModal({ player, onClose }: Props) {
   const style = player.playstyle;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between border-b border-slate-800 pb-3 gap-3">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-4 sm:p-5 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur flex items-start justify-between border-b border-slate-800 pb-3 pt-1 gap-3">
           <div className="flex items-center gap-3.5">
             <PlayerAvatar player={player} size="xl" />
             <div>

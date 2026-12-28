@@ -635,7 +635,98 @@ export function TransferMarketView() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Native Card List (< md) — Zero horizontal table scrolling! */}
+          <div className="md:hidden space-y-2.5 text-xs">
+            {marketPlayers.map((p) => {
+              const revealed = isPlayerRevealed(p);
+              const estLow = Math.max(50, p.ca - 3);
+              const estHigh = Math.min(95, p.ca + 3);
+              const isFree = !p.clubId || !clubsById[p.clubId];
+              const loanStatus =
+                p.clubId && clubsById[p.clubId] && !p.loanInfo
+                  ? getLoanAvailability(p, clubsById[p.clubId], squadByClub[p.clubId] ?? [])
+                  : null;
+              const canBuyNow =
+                isFree || (windowState !== 'closed' && !(ffpTransferBanActive && windowState === 'summer'));
+              return (
+                <div
+                  key={p.id}
+                  className="bg-slate-950/85 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInspectPlayer(p)}
+                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                    >
+                      <PlayerAvatar player={p} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-100 truncate flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 text-[10px] font-bold">
+                            {p.position}
+                          </span>
+                          <span className="truncate">{p.name}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                          {p.clubName} • {p.age}t
+                        </div>
+                      </div>
+                    </button>
+                    <div className="text-right shrink-0">
+                      <div className="font-bold">
+                        {revealed ? (
+                          <span className="text-slate-100">
+                            {p.ca} <span className="text-slate-500">/ {p.pa}</span>
+                          </span>
+                        ) : (
+                          <span className="text-amber-300">~{estLow}-{estHigh}</span>
+                        )}
+                      </div>
+                      <div className="text-emerald-400 font-bold mt-0.5">
+                        {isFree ? '€0 (Tự do)' : formatMoney(p.marketValueEur)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-slate-800/80">
+                    {!revealed && (
+                      <button
+                        onClick={() => setActionToast(scoutPlayer(p.id))}
+                        className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-sky-600/85 active:bg-sky-500 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Binoculars className="w-3.5 h-3.5" />
+                        Check
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setInspectPlayer(p)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 font-medium cursor-pointer"
+                    >
+                      Hồ sơ
+                    </button>
+                    {loanStatus && loanStatus.available && (
+                      <button
+                        disabled={windowState === 'closed' || (ffpTransferBanActive && windowState === 'summer')}
+                        onClick={() => setActionToast(loanInPlayer(p.id))}
+                        className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-indigo-600/85 active:bg-indigo-500 text-white font-semibold disabled:opacity-40 cursor-pointer"
+                      >
+                        Mượn
+                      </button>
+                    )}
+                    <button
+                      disabled={!canBuyNow}
+                      onClick={() => openNegotiation(p)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-emerald-600 active:bg-emerald-500 text-white font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      {isFree ? 'Ký €0' : 'Mua'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-slate-400 border-b border-slate-800 text-left">
@@ -911,7 +1002,41 @@ export function TransferMarketView() {
           <p className="text-xs text-slate-400 mb-3">
             Chuyển nhượng cầu thủ không nằm trong kế hoạch để bổ sung ngân sách.
           </p>
-          <div className="overflow-x-auto">
+          {/* Mobile Sell Card List (< md) */}
+          <div className="md:hidden space-y-2 text-xs">
+            {userSquad.map((p) => (
+              <div
+                key={p.id}
+                className="bg-slate-950/85 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setInspectPlayer(p)}
+                  className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                >
+                  <PlayerAvatar player={p} size="sm" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-100 truncate">
+                      <span className="text-emerald-400 mr-1">[{p.position}]</span>
+                      {p.name}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {p.age}t • CA {p.ca}/{p.pa} • {formatMoney(p.marketValueEur)}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  disabled={windowState === 'closed' || userSquad.length <= 15 || Boolean(p.loanInfo)}
+                  onClick={() => sellUserPlayer(p.id)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-600/85 active:bg-rose-500 text-white font-bold disabled:opacity-35 cursor-pointer shrink-0"
+                >
+                  Bán
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-slate-400 border-b border-slate-800 text-left">
