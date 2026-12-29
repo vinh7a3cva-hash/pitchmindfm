@@ -167,7 +167,7 @@ export function App() {
         isHome: uclM.homeClubId === userClubId,
         label:
           uclM.phase === 'league'
-            ? `Đá C1 Lượt ${uclM.matchday ?? 1}/8`
+            ? `Đá C1 Vòng bảng (Lượt ${uclM.matchday ?? 1})`
             : `Đá C1 (${uclM.roundName}${uclM.leg ? ` - Lượt ${uclM.leg === 1 ? 'đi' : 'về'}` : ''})`,
       };
     }
@@ -185,7 +185,7 @@ export function App() {
         isHome: uelM.homeClubId === userClubId,
         label:
           uelM.phase === 'league'
-            ? `Đá C2 Lượt ${uelM.matchday ?? 1}/8`
+            ? `Đá C2 Vòng bảng (Lượt ${uelM.matchday ?? 1})`
             : `Đá C2 (${uelM.roundName}${uelM.leg ? ` - Lượt ${uelM.leg === 1 ? 'đi' : 'về'}` : ''})`,
       };
     }

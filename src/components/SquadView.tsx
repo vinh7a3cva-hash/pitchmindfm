@@ -4,6 +4,7 @@ import { useGameStore } from '../store/gameStore';
 import { PlayerProfileModal } from './PlayerProfileModal';
 import { PlayerAvatar } from './MediaBadges';
 import { getLoanOffersForPlayer } from '../engine/developmentEngine';
+import { getPlayerForm } from '../engine/match/matchMath';
 import type { Player } from '../types/game';
 
 function formatMoney(eur: number): string {
@@ -109,6 +110,7 @@ export function SquadView() {
                 const expiringSoon = !isLoanedIn && p.contractUntilYear <= seasonYear + 1;
                 const canLoan = !isLoanedIn && (p.injuredWeeks ?? 0) === 0 && squad.length > 16;
                 const stam = p.stamina ?? 100;
+                const form = getPlayerForm(p);
                 return (
                   <div
                     key={p.id}
@@ -154,6 +156,11 @@ export function SquadView() {
                           {p.ca}
                           <span className="text-slate-500"> / {p.pa}</span>
                           {caGrow > 0 && <span className="ml-1 text-emerald-400 text-[10px]">+{caGrow}</span>}
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5 flex items-center justify-end gap-1">
+                          <span className={`px-1.5 py-0.2 rounded border font-bold ${form.badgeClass}`}>
+                            {form.arrow} {form.label}
+                          </span>
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5">
                           {formatMoney(p.weeklyWageEur)}/t • HĐ {p.contractUntilYear}
@@ -229,6 +236,7 @@ export function SquadView() {
                     <th className="py-2 pr-3">Vị trí</th>
                     <th className="py-2 pr-3">Tuổi</th>
                     <th className="py-2 pr-3">CA / PA</th>
+                    <th className="py-2 pr-3">Phong độ</th>
                     <th className="py-2 pr-3">Thể lực</th>
                     <th className="py-2 pr-3">Bàn / KT</th>
                     <th className="py-2 pr-3">Thẻ (V/Đ)</th>
@@ -244,6 +252,7 @@ export function SquadView() {
                     const isLoanedIn = p.loanInfo?.loanClubId === userClubId;
                     const expiringSoon = !isLoanedIn && p.contractUntilYear <= seasonYear + 1;
                     const canLoan = !isLoanedIn && (p.injuredWeeks ?? 0) === 0 && squad.length > 16;
+                    const form = getPlayerForm(p);
                     return (
                       <tr key={p.id} className="hover:bg-slate-800/40">
                         <td className="py-2.5 pr-3">
@@ -286,6 +295,14 @@ export function SquadView() {
                           {caGrow > 0 && (
                             <span className="ml-1 text-emerald-400 text-[10px]">↑+{caGrow}</span>
                           )}
+                        </td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          <span
+                            title={`TB ${form.avgRating} (${form.multiplier >= 1 ? '+' : ''}${Math.round((form.multiplier - 1) * 100)}% hiệu suất thi đấu)`}
+                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-bold ${form.badgeClass}`}
+                          >
+                            {form.arrow} {form.label}
+                          </span>
                         </td>
                         <td className="py-2.5 pr-3">
                           <div className="w-16 bg-slate-800 rounded-full h-1.5 overflow-hidden">

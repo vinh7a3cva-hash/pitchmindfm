@@ -121,7 +121,7 @@ export function OverviewHub() {
       if (!m.played && (m.homeClubId === userClubId || m.awayClubId === userClubId)) {
         upcoming.push({
           week: m.week,
-          comp: m.phase === 'league' ? `UEFA Champions League • Lượt ${m.matchday}/8` : `UEFA Champions League • ${m.roundName}`,
+          comp: m.phase === 'league' ? `UEFA Champions League • Vòng phân hạng (Lượt ${m.matchday})` : `UEFA Champions League • ${m.roundName}`,
           kind: 'ucl',
           homeClubId: m.homeClubId,
           awayClubId: m.awayClubId,
@@ -134,7 +134,7 @@ export function OverviewHub() {
       if (!m.played && (m.homeClubId === userClubId || m.awayClubId === userClubId)) {
         upcoming.push({
           week: m.week,
-          comp: m.phase === 'league' ? `UEFA Europa League • Lượt ${m.matchday}/8` : `UEFA Europa League • ${m.roundName}`,
+          comp: m.phase === 'league' ? `UEFA Europa League • Vòng phân hạng (Lượt ${m.matchday})` : `UEFA Europa League • ${m.roundName}`,
           kind: 'uel',
           homeClubId: m.homeClubId,
           awayClubId: m.awayClubId,

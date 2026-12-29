@@ -42,8 +42,20 @@ export function createLiveMatchSession(
   allPlayersById: Record<string, Player>,
   homeFamBonus = 0,
   awayFamBonus = 0,
-  opts?: { derbyInfo?: DerbyInfo | null; foulBoost?: number }
+  opts?: { derbyInfo?: DerbyInfo | null; foulBoost?: number; winStreakNote?: string | null }
 ): LiveMatchSession {
+  // Matchday unpredictability (triangular distribution -2.8..+2.8 OVR) + Giant-Killing underdog spark!
+  const homeMatchdayRoll = (Math.random() - Math.random()) * 2.8;
+  const awayMatchdayRoll = (Math.random() - Math.random()) * 2.8;
+  const ovrGap = homeClub.avgOvrTop11 - awayClub.avgOvrTop11;
+  const awayUnderdogSpark = ovrGap >= 3 && Math.random() < 0.28 ? 2.2 : 0;
+  const homeUnderdogSpark = ovrGap <= -3 && Math.random() < 0.28 ? 2.2 : 0;
+
+  const finalHomeBonus = Number((homeFamBonus + homeMatchdayRoll + homeUnderdogSpark).toFixed(2));
+  const finalAwayBonus = Number((awayFamBonus + awayMatchdayRoll + awayUnderdogSpark).toFixed(2));
+  const upsetSparkClub =
+    homeUnderdogSpark > 0 ? homeClub.name : awayUnderdogSpark > 0 ? awayClub.name : null;
+
   const initRuntime = (club: Club, tactics: Tactics, familiarityBonus: number): TeamRuntime => {
     const stamina: Record<string, number> = {};
     const mentalFatigue: Record<string, number> = {};
@@ -71,12 +83,21 @@ export function createLiveMatchSession(
     };
   };
 
+  const kickoffBase = opts?.derbyInfo
+    ? `🔥 ${opts.derbyInfo.name}! Khán đài ${homeClub.stadiumName} rực lửa — ${homeClub.name} giao bóng trước!`
+    : `Trận đấu bắt đầu tại ${homeClub.stadiumName}! ${homeClub.name} giao bóng trước.`;
+  const kickoffExtra = upsetSparkClub
+    ? ` ${upsetSparkClub} nhập cuộc cực kỳ hưng phấn với tinh thần cửa dưới quyết tạo địa chấn!`
+    : opts?.winStreakNote
+    ? ` ${opts.winStreakNote}`
+    : '';
+
   return {
     fixtureId,
     minute: 0,
     finished: false,
-    home: initRuntime(homeClub, homeTactics, homeFamBonus),
-    away: initRuntime(awayClub, awayTactics, awayFamBonus),
+    home: initRuntime(homeClub, homeTactics, finalHomeBonus),
+    away: initRuntime(awayClub, awayTactics, finalAwayBonus),
     homeGoals: 0,
     awayGoals: 0,
     homePossTicks: 0,
@@ -100,9 +121,7 @@ export function createLiveMatchSession(
         minute: 1,
         teamId: homeClub.id,
         type: 'kickoff',
-        text: opts?.derbyInfo
-          ? `🔥 ${opts.derbyInfo.name}! Khán đài ${homeClub.stadiumName} rực lửa — ${homeClub.name} giao bóng trước!`
-          : `Trận đấu bắt đầu tại ${homeClub.stadiumName}! ${homeClub.name} giao bóng trước.`,
+        text: kickoffBase + kickoffExtra,
         ballX: 50,
         ballY: 50,
       },

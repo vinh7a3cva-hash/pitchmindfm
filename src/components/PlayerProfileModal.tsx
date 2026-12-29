@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Activity, AlertTriangle, BarChart3, Binoculars, Compass, HeartHandshake, ShieldCheck, X } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
+import { getPlayerForm } from '../engine/match/matchMath';
 import { PlayerAvatar } from './MediaBadges';
 import type { Player } from '../types/game';
 
@@ -51,6 +52,7 @@ export function PlayerProfileModal({ player, onClose }: Props) {
   const injuries = player.injuryHistory ?? [];
   const career = player.careerStats ?? [];
   const style = player.playstyle;
+  const form = getPlayerForm(player);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4">
@@ -73,6 +75,12 @@ export function PlayerProfileModal({ player, onClose }: Props) {
                   </span>
                 ))}
                 <h3 className="text-xl font-bold text-slate-100 ml-1">{player.name}</h3>
+                <span
+                  title={`Phong độ gần đây: TB ${form.avgRating} (${form.multiplier >= 1 ? '+' : ''}${Math.round((form.multiplier - 1) * 100)}% hiệu suất trận đấu)`}
+                  className={`px-2 py-0.5 rounded border text-[10px] font-bold ${form.badgeClass}`}
+                >
+                  Phong độ: {form.arrow} {form.label} ({form.avgRating})
+                </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
                 {player.clubName} • {player.nation} • {player.age} tuổi •{' '}

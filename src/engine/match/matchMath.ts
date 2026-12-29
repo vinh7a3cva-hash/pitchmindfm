@@ -91,6 +91,87 @@ export function pickRolePlayer(
   return outfield.length > 0 ? pickOne(outfield) : undefined;
 }
 
+export interface PlayerFormInfo {
+  tier: 'superb' | 'good' | 'steady' | 'poor' | 'slump';
+  arrow: string;
+  label: string;
+  avgRating: number;
+  multiplier: number;
+  textClass: string;
+  badgeClass: string;
+}
+
+/**
+ * Computes a player's live Match Form (5 tiers, like FM / eFootball form arrows)
+ * from recent match ratings (last 5 games) with preseason morale fallback.
+ */
+export function getPlayerForm(p: Player): PlayerFormInfo {
+  const ratings = p.recentRatings && p.recentRatings.length > 0 ? p.recentRatings.slice(-5) : null;
+  let avg: number;
+  if (ratings) {
+    avg = ratings.reduce((a, b) => a + b, 0) / ratings.length;
+  } else {
+    // Preseason sharpness derived from morale + deterministic minor variance
+    const m = p.morale ?? 78;
+    avg = clamp(6.2 + (m - 60) * 0.025, 5.8, 7.6);
+  }
+  const avgRounded = Number(avg.toFixed(1));
+
+  if (avg >= 7.45) {
+    return {
+      tier: 'superb',
+      arrow: '↑↑',
+      label: 'Đỉnh cao',
+      avgRating: avgRounded,
+      multiplier: 1.07,
+      textClass: 'text-emerald-400',
+      badgeClass: 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300',
+    };
+  }
+  if (avg >= 6.95) {
+    return {
+      tier: 'good',
+      arrow: '↑',
+      label: 'Tốt',
+      avgRating: avgRounded,
+      multiplier: 1.03,
+      textClass: 'text-sky-400',
+      badgeClass: 'bg-sky-500/20 border-sky-500/40 text-sky-300',
+    };
+  }
+  if (avg >= 6.35) {
+    return {
+      tier: 'steady',
+      arrow: '→',
+      label: 'Ổn định',
+      avgRating: avgRounded,
+      multiplier: 1.0,
+      textClass: 'text-slate-300',
+      badgeClass: 'bg-slate-800 border-slate-700 text-slate-300',
+    };
+  }
+  if (avg >= 5.95) {
+    return {
+      tier: 'poor',
+      arrow: '↓',
+      label: 'Giảm sút',
+      avgRating: avgRounded,
+      multiplier: 0.95,
+      textClass: 'text-amber-400',
+      badgeClass: 'bg-amber-500/20 border-amber-500/40 text-amber-300',
+    };
+  }
+  return {
+    tier: 'slump',
+    arrow: '↓↓',
+    label: 'Sa sút',
+    avgRating: avgRounded,
+    multiplier: 0.91,
+    textClass: 'text-rose-400',
+    badgeClass: 'bg-rose-500/20 border-rose-500/45 text-rose-300',
+  };
+}
+
 export function getEffectiveRating(
   p: Player,
   fit: number,
@@ -98,9 +179,7 @@ export function getEffectiveRating(
   mentalFatigue: number,
   momentumFactor: number
 ): number {
-  const formArr = p.recentRatings && p.recentRatings.length > 0 ? p.recentRatings : [6.7];
-  const avgForm = formArr.reduce((a, b) => a + b, 0) / formArr.length;
-  const formMod = clamp(0.92 + (avgForm - 6.0) * 0.08, 0.9, 1.1);
+  const formMod = getPlayerForm(p).multiplier;
   const moraleMod = clamp(0.93 + ((p.morale ?? 75) / 100) * 0.14, 0.92, 1.08);
   const physMod = stamina >= 60 ? 1.0 : clamp(1.0 - 0.0075 * (60 - stamina), 0.68, 1.0);
   const mentMod = mentalFatigue <= 65 ? 1.0 : clamp(1.0 - 0.005 * (mentalFatigue - 65), 0.78, 1.0);

@@ -151,7 +151,7 @@ export function PreMatchLobbyView() {
     } else if (uclFx) {
       compLabel =
         uclFx.phase === 'league'
-          ? `UEFA Champions League • Lượt ${uclFx.matchday}/8`
+          ? `UEFA Champions League • Vòng phân hạng (Lượt ${uclFx.matchday})`
           : `UEFA Champions League • ${uclFx.roundName}`;
       homeId = uclFx.homeClubId;
       awayId = uclFx.awayClubId;
@@ -159,7 +159,7 @@ export function PreMatchLobbyView() {
     } else if (uelFx) {
       compLabel =
         uelFx.phase === 'league'
-          ? `UEFA Europa League • Lượt ${uelFx.matchday}/8`
+          ? `UEFA Europa League • Vòng phân hạng (Lượt ${uelFx.matchday})`
           : `UEFA Europa League • ${uelFx.roundName}`;
       homeId = uelFx.homeClubId;
       awayId = uelFx.awayClubId;
@@ -280,6 +280,25 @@ export function PreMatchLobbyView() {
         title: `Cảnh báo đội hình: ${userInjuredStarters} cầu thủ đá chính đang chấn thương/treo giò!`,
         detail: `Hãy bấm "Chỉnh Đội Hình (Sa bàn)" bên dưới để thay thế trước khi thổi còi khai cuộc.`,
         tone: 'rose',
+      });
+    }
+
+    // Warn user if on a 3+ league win streak (AI tactical adaptation & complacency!)
+    const recentUserLg = fixtures
+      .filter((f) => f.played && (f.homeClubId === userClubId || f.awayClubId === userClubId))
+      .sort((a, b) => b.week - a.week);
+    let winStreak = 0;
+    for (const fx of recentUserLg) {
+      const gf = fx.homeClubId === userClubId ? (fx.homeGoals ?? 0) : (fx.awayGoals ?? 0);
+      const ga = fx.homeClubId === userClubId ? (fx.awayGoals ?? 0) : (fx.homeGoals ?? 0);
+      if (gf > ga) winStreak += 1;
+      else break;
+    }
+    if (winStreak >= 3) {
+      predictions.push({
+        title: `Cảnh báo bắt bài & chủ quan (Chuỗi ${winStreak} trận thắng liên tiếp)`,
+        detail: `${oppClub.name} đã phân tích kỹ sơ đồ của bạn và sẽ chơi cực rát để cắt mạch thắng. Hãy ưu tiên cầu thủ có Phong độ ↑/↑↑ và cân nhắc điều chỉnh chiến thuật trong trận!`,
+        tone: 'amber',
       });
     }
 

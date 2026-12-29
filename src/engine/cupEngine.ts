@@ -363,7 +363,7 @@ export function advanceCupForWeek(
             ? `Hòa (+1 điểm, thưởng €${(drawBonus / 1_000_000).toFixed(2)}M)`
             : 'Thất bại';
         newsTitles.push({
-          title: `${compLabel} (Lượt ${md}/8): ${hClub.name} ${res.homeGoals} - ${res.awayGoals} ${aClub.name}`,
+          title: `${compLabel} (Vòng phân hạng — Lượt ${md}): ${hClub.name} ${res.homeGoals} - ${res.awayGoals} ${aClub.name}`,
           body: `Kết quả Vòng phân hạng thể thức Thụy Sĩ: ${status}.`,
         });
       }

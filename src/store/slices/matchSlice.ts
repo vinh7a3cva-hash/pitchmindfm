@@ -112,7 +112,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
           matchId,
           title:
             userUclMatch.phase === 'league'
-              ? `UEFA Champions League — Vòng phân hạng (Lượt ${userUclMatch.matchday ?? 1}/8)`
+              ? `UEFA Champions League — Vòng phân hạng (Lượt ${userUclMatch.matchday ?? 1})`
               : `UEFA Champions League — ${userUclMatch.roundName}`,
           isKnockout: userUclMatch.phase !== 'league',
         };
@@ -132,7 +132,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
             matchId,
             title:
               userUelMatch.phase === 'league'
-                ? `UEFA Europa League (C2) — Vòng phân hạng (Lượt ${userUelMatch.matchday ?? 1}/8)`
+                ? `UEFA Europa League (C2) — Vòng phân hạng (Lượt ${userUelMatch.matchday ?? 1})`
                 : `UEFA Europa League (C2) — ${userUelMatch.roundName}`,
             isKnockout: userUelMatch.phase !== 'league',
           };
@@ -234,16 +234,41 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
     const oppInstrDebuff = oppositionInstructions.tightMarkStar ? -0.65 : 0;
     const oppInstrFoulMod = oppInstrCount >= 2 ? 1.12 : oppInstrCount === 1 ? 1.05 : 1.0;
 
+    // Compute user's consecutive league win streak so AI adapts tactically & prevents easy 15-game win streaks
+    const playedUserLeague = fixtures
+      .filter((f) => f.played && (f.homeClubId === userClubId || f.awayClubId === userClubId))
+      .sort((a, b) => b.week - a.week);
+    let winStreak = 0;
+    for (const fx of playedUserLeague) {
+      const gf = fx.homeClubId === userClubId ? (fx.homeGoals ?? 0) : (fx.awayGoals ?? 0);
+      const ga = fx.homeClubId === userClubId ? (fx.awayGoals ?? 0) : (fx.homeGoals ?? 0);
+      if (gf > ga) winStreak += 1;
+      else break;
+    }
+
+    const aiAdaptationBoost =
+      winStreak >= 5 ? 2.4 : winStreak === 4 ? 1.6 : winStreak === 3 ? 0.9 : 0;
+    const complacencyPenalty = winStreak >= 4 ? -0.55 : 0;
+
+    const userIsHome = homeClubId === userClubId;
     const userBonus = Number(
       (
-        (avgFam - 55) * 0.06 +
-        (managerSupport - 65) * 0.04 +
+        (avgFam - 62) * 0.05 +
+        (managerSupport - 70) * 0.03 +
         (pressValid?.userBonusDelta ?? 0) +
-        oppInstrUserBoost
+        oppInstrUserBoost +
+        complacencyPenalty
       ).toFixed(2)
     );
-    const oppBonus = Number(((pressValid?.oppBonusDelta ?? 0) + oppInstrDebuff).toFixed(2));
-    const userIsHome = homeClubId === userClubId;
+    // AI opponents have realistic baseline tactical prep + home-crowd edge + anti-win-streak adaptation!
+    const oppBaseline = 0.85 + (!userIsHome ? 0.9 : 0) + aiAdaptationBoost;
+    const oppBonus = Number(
+      (oppBaseline + (pressValid?.oppBonusDelta ?? 0) + oppInstrDebuff).toFixed(2)
+    );
+    const winStreakNote =
+      winStreak >= 3
+        ? `Sau chuỗi ${winStreak} trận thắng liên tiếp của bạn, đối thủ đã nghiên cứu kỹ sơ đồ và chủ động đá rát để cắt mạch thắng!`
+        : null;
 
     const session = createLiveMatchSession(
       matchId,
@@ -257,6 +282,7 @@ export const createMatchSlice: StoreSlice<MatchSlice> = (set, get) => ({
       {
         derbyInfo,
         foulBoost: Number(((pressValid?.foulBoost ?? 1.0) * oppInstrFoulMod).toFixed(2)),
+        winStreakNote,
       }
     );
 

@@ -9,6 +9,7 @@ import {
   runSpatialAudit,
   TACTICAL_PRESETS,
 } from '../engine/formations';
+import { getPlayerForm } from '../engine/match/matchMath';
 import type { Duty, Player, TacticalStyleId, ZoneCoord } from '../types/game';
 import { PlayerProfileModal } from './PlayerProfileModal';
 
@@ -649,6 +650,7 @@ export function TacticsBoard() {
                   <tr className="text-slate-400 border-b border-slate-800 text-left">
                     <th className="py-2 pr-2">Vị trí</th>
                     <th className="py-2 pr-2">Cầu thủ (Đổi trực tiếp)</th>
+                    <th className="py-2 pr-2">Phong độ</th>
                     <th className="py-2 pr-2">Thể lực</th>
                     <th className="py-2 pr-2">Fit</th>
                     <th className="py-2 pr-2">Role</th>
@@ -658,6 +660,7 @@ export function TacticsBoard() {
                 <tbody className="divide-y divide-slate-800/60">
                   {tactics.startingXI.map((slot) => {
                     const p = playersById[slot.playerId];
+                    const form = p ? getPlayerForm(p) : null;
                     const stam = Math.round(p?.stamina ?? 100);
                     const fitPct = p ? Math.round(getPositionFit(p, slot.positionGroup, slot.label) * 100) : 0;
                     const matchingRoles = Object.values(ROLES).filter(
@@ -696,6 +699,17 @@ export function TacticsBoard() {
                               );
                             })}
                           </select>
+                        </td>
+                        <td className="py-1.5 pr-2 whitespace-nowrap">
+                          {form && (
+                            <span
+                              title={`Phong độ ${form.label} (TB ${form.avgRating} • ${form.multiplier >= 1 ? '+' : ''}${Math.round((form.multiplier - 1) * 100)}% hiệu suất)`}
+                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-bold ${form.badgeClass}`}
+                            >
+                              <span>{form.arrow}</span>
+                              <span>{form.label}</span>
+                            </span>
+                          )}
                         </td>
                         <td className="py-1.5 pr-2 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
