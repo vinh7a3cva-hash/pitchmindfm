@@ -9,7 +9,6 @@ import {
   Mic,
   Play,
   Sliders,
-  Sparkles,
   Trophy,
   Users,
   Wallet,
@@ -61,7 +60,6 @@ export function OverviewHub() {
   } = useGameStore();
 
   const [inboxFilter, setInboxFilter] = useState<'all' | NewsItem['category']>('all');
-  const [hideGuide, setHideGuide] = useState(false);
   const [showPressPanel, setShowPressPanel] = useState(false);
 
   const userClub = userClubId ? clubsById[userClubId] : null;
@@ -230,30 +228,6 @@ export function OverviewHub() {
 
   return (
     <div className="space-y-5 fm-fade-in">
-      {/* Friendly Quick-Start Guide for Week 1 */}
-      {currentWeek === 1 && !hideGuide && (
-        <div className="fm-surface rounded-2xl p-4 border-emerald-500/35 bg-gradient-to-r from-emerald-950/40 via-slate-900/90 to-sky-950/30 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Hướng dẫn nhanh
-            </span>
-            <span className="text-slate-200">
-              <strong className="text-emerald-400">1.</strong> Kéo thả đội hình ở <strong>Sa bàn Chiến thuật</strong> →{' '}
-              <strong className="text-sky-400">2.</strong> Cử Scout &amp; rèn kỹ năng trẻ →{' '}
-              <strong className="text-amber-400">3.</strong> Bấm <strong>Đá trận</strong> chỉ đạo trực tiếp 2D!
-            </span>
-          </div>
-          <button
-            onClick={() => setHideGuide(true)}
-            className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
-            aria-label="Đóng hướng dẫn"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Hero Next Matchday Card */}
       {data.nextMatch && nextHome && nextAway && !seasonOver ? (
         <div

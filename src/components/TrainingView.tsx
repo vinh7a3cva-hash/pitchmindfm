@@ -116,15 +116,10 @@ export function TrainingView() {
       {/* NEW: Developable Skills & Weekly Attribute Growth */}
       <div className="bg-slate-900 border border-emerald-500/35 rounded-xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold flex items-center gap-2 text-emerald-400">
-              <TrendingUp className="w-5 h-5" />
-              Phát triển Kỹ năng &amp; Chỉ số Cầu thủ (Skill Development)
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chọn giáo án kỹ năng chuyên sâu cho từng cầu thủ (đặc biệt là cầu thủ trẻ còn tiềm năng PA). Mỗi khi đầy 100% XP sẽ tăng thẳng +1 chỉ số thực &amp; CA ngay trong mùa!
-            </p>
-          </div>
+          <h2 className="text-base font-bold flex items-center gap-2 text-emerald-400">
+            <TrendingUp className="w-5 h-5" />
+            Phát triển Kỹ năng &amp; Chỉ số
+          </h2>
           <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
             Đang rèn: {skillTrainingPlans.length} cầu thủ
           </span>
@@ -281,17 +276,12 @@ export function TrainingView() {
       {/* NEW: Position Training (Multi-Position Versatility) */}
       <div className="bg-slate-900 border border-sky-500/35 rounded-xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold flex items-center gap-2 text-sky-400">
-              <Compass className="w-5 h-5" />
-              Huấn luyện Vị trí Mới (Đa năng hóa cầu thủ — Position Training)
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Rèn cho cầu thủ có thể đá thêm vị trí mới (VD: CM học thêm CDM/CAM, LW học thêm RW/ST, CB học thêm LB/RB). Khi hoàn thành, vị trí mới sẽ được thêm vĩnh viễn vào hồ sơ cầu thủ và không bị phạt OVR khi xếp đá trái sở trường!
-            </p>
-          </div>
+          <h2 className="text-base font-bold flex items-center gap-2 text-sky-400">
+            <Compass className="w-5 h-5" />
+            Huấn luyện Vị trí Mới
+          </h2>
           <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-semibold">
-            Đang tập vị trí: {positionTrainingPlans.length} cầu thủ
+            Đang tập: {positionTrainingPlans.length} cầu thủ
           </span>
         </div>
 

@@ -546,10 +546,7 @@ export function PreMatchLobbyView() {
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="flex items-center gap-1.5 text-emerald-400">
               <TrendingUp className="w-4 h-4" />
-              Dự đoán Tỷ lệ Chiến thắng (PitchMind Analytics)
-            </span>
-            <span className="text-[11px] font-normal text-slate-400">
-              Tính theo OVR đội hình, sân nhà, độ thuộc bài &amp; tương khắc chiến thuật
+              Dự đoán Tỷ lệ Chiến thắng
             </span>
           </div>
 
@@ -716,9 +713,6 @@ export function PreMatchLobbyView() {
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-500">
-              Bấm vào từng cầu thủ đối thủ để xem hồ sơ chi tiết hoặc cử Tuyển trạch viên (Scout) mở khóa chỉ số ẩn.
-            </p>
           </div>
 
           {/* Opposition Instructions */}
@@ -782,11 +776,8 @@ export function PreMatchLobbyView() {
       </div>
 
       {/* Bottom Action Footer */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-slate-400">
-          Mẹo: Kiểm tra lại thể lực &amp; chấn thương ở <strong className="text-slate-200">Sa bàn Chiến thuật</strong> trước khi khai cuộc!
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-end gap-3">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto">
           <button
             onClick={() => {
               playUiClick();

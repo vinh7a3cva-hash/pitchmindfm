@@ -327,7 +327,7 @@ export const TACTICAL_PRESETS: Record<TacticalStyleId, { name: string; descripti
   },
 };
 
-export function computeIpZone(slot: RoleSlot): ZoneCoord {
+export function computeIpZone(slot: RoleSlot, player?: Player | null): ZoneCoord {
   if (slot.customIpZone) {
     return slot.customIpZone;
   }
@@ -344,6 +344,35 @@ export function computeIpZone(slot: RoleSlot): ZoneCoord {
     if (slot.duty === 'attack' && slot.positionGroup !== 'GK') tier += 1;
     if (slot.duty === 'defend' && (slot.positionGroup === 'CM' || slot.positionGroup === 'DM')) tier -= 1;
   }
+
+  // Player Playstyle organically shapes In-Possession movement (beyond rigid role slots!)
+  const ps = (player?.playstyle?.name ?? '').toLowerCase();
+  if (ps && slot.positionGroup !== 'GK') {
+    if (ps.includes('inside forward') || ps.includes('inverted winger') || ps.includes('bó trong') || ps.includes('cắt trong')) {
+      if (lane < 2) lane = Math.min(2, lane + 1);
+      else if (lane > 2) lane = Math.max(2, lane - 1);
+      if (ps.includes('inside forward') || ps.includes('inverted wb')) tier += 1;
+    } else if (ps.includes('classic winger') || ps.includes('bám biên')) {
+      if (lane <= 1) lane = 0;
+      else if (lane >= 3) lane = 4;
+    } else if (ps.includes('wing-back') || ps.includes('biên tấn công') || ps.includes('biên toàn diện')) {
+      tier += 1;
+    } else if (ps.includes('full-back') || ps.includes('biên phòng ngự') || ps.includes('kỷ luật')) {
+      tier = Math.min(tier, 2);
+    } else if (ps.includes('anchor') || ps.includes('mỏ neo')) {
+      tier = Math.min(tier, 2);
+    } else if (ps.includes('box-to-box') || ps.includes('con thoi') || ps.includes('shadow striker') || ps.includes('tuyến hai')) {
+      tier += 1;
+    } else if (ps.includes('mezzala') || ps.includes('hành lang trong')) {
+      tier += 1;
+      if (lane === 2) lane = slot.slotId.includes('l') ? 1 : 3;
+    } else if (ps.includes('false 9') || ps.includes('lùi làm tường')) {
+      tier = Math.max(2, tier - 1);
+    } else if (ps.includes('poacher') || ps.includes('sát thủ') || ps.includes('advanced forward') || ps.includes('target forward')) {
+      tier = Math.max(tier, 4);
+    }
+  }
+
   lane = Math.max(0, Math.min(4, lane));
   tier = Math.max(slot.positionGroup === 'GK' ? 0 : 1, Math.min(4, tier));
   return { lane: lane as ZoneCoord['lane'], tier: tier as ZoneCoord['tier'] };

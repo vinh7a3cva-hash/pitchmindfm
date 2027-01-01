@@ -58,18 +58,15 @@ export function YouthAcademyPanel() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-black text-indigo-300 flex items-center gap-2">
               <GraduationCap className="w-5 h-5" />
-              Học viện Đào tạo Trẻ — Lò {userClub.name} (U15–U18)
+              Học viện {userClub.name} (U15–U18)
             </h2>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
-              Cấp Học viện: {facilities.youthLevel}/5 ★
+              Cấp {facilities.youthLevel}/5 ★
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 text-xs font-semibold">
-              Học viên: {youthAcademy.length} / 14
+              {youthAcademy.length} / 14
             </span>
           </div>
-          <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
-            Tuyển sinh lứa măng non 15–18 tuổi, gán <strong className="text-sky-300">Đàn anh kèm cặp (Mentoring +42% XP/tuần)</strong> để đẩy nhanh tốc độ tăng CA và kế thừa đặc điểm thi đấu (Trait), rồi đôn thẳng lên Đội một với mức lương cực rẻ!
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">

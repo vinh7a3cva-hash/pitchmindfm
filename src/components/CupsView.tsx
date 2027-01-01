@@ -57,15 +57,10 @@ export function CupsView() {
     <div className="space-y-5">
       {/* Top Header */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-amber-400" />
-            Đấu trường Cúp (Champions League Thể thức Thụy Sĩ &amp; Cúp Quốc gia)
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            UEFA Champions League đá thể thức Thụy Sĩ 36 đội châu Âu (8 lượt vòng phân hạng: Top 8 vào thẳng 1/8, hạng 9–24 đá Play-off).
-          </p>
-        </div>
+        <h2 className="text-lg font-bold flex items-center gap-2">
+          <Trophy className="w-5 h-5 text-amber-400" />
+          Đấu trường Cúp
+        </h2>
         <div className="flex flex-wrap gap-2 text-xs">
           <button
             onClick={() => setSelectedCup('ucl')}

@@ -277,13 +277,93 @@ export function computeLineRatings(
   if (audit.hasDmZone14) def += 2.0;
   if (audit.congestedZones.length > 0) atk -= Math.min(3.0, audit.congestedZones.length * 1.2);
 
+  // Player Playstyle -> Team Tactical Execution Impact (shapes how the XI actually plays!)
+  let psAtk = 0;
+  let psMid = 0;
+  let psDef = 0;
+  let psPress = 0;
+  let psBuildUp = 0;
+  let ballPlayersCount = 0;
+  let playmakersCount = 0;
+  let wideRunnersCount = 0;
+
+  for (const s of activeSlots) {
+    const p = allPlayersById[s.playerId];
+    const ps = (p?.playstyle?.name ?? '').toLowerCase();
+    if (!ps) continue;
+
+    if (ps.includes('ball-playing') || ps.includes('chơi chân') || ps.includes('sweeper keeper') || ps.includes('thủ môn quét')) {
+      ballPlayersCount++;
+      psBuildUp += ins.inPossession.playOutOfDefence ? 2.6 : 1.0;
+      psMid += 0.7;
+    }
+    if (ps.includes('stopper') || ps.includes('đánh chặn') || ps.includes('full-back') || ps.includes('biên phòng ngự')) {
+      psDef += ins.outOfPossession.lineOfEngagement !== 'high_press' ? 1.4 : 0.6;
+    }
+    if (ps.includes('anchor') || ps.includes('mỏ neo') || ps.includes('ball-winning') || ps.includes('máy quét')) {
+      psDef += 1.6;
+      psPress += ins.inTransition.whenLost === 'counter_press' ? 2.2 : 0.9;
+    }
+    if (ps.includes('deep-lying') || ps.includes('dlp') || ps.includes('playmaker') || ps.includes('nhạc trưởng') || ps.includes('số 10')) {
+      playmakersCount++;
+      psMid += ins.inPossession.passingDirectness === 'shorter' ? 2.0 : 1.1;
+      psBuildUp += 1.4;
+      if (ins.inPossession.workBallIntoBox) psAtk += 1.0;
+    }
+    if (ps.includes('box-to-box') || ps.includes('con thoi') || ps.includes('mezzala') || ps.includes('hành lang trong')) {
+      psMid += 1.1;
+      psAtk += 0.8;
+      psPress += 1.8;
+    }
+    if (ps.includes('inside forward') || ps.includes('inverted winger') || ps.includes('bó trong') || ps.includes('cắt trong')) {
+      psAtk += ins.inPossession.passIntoSpace || ins.inTransition.whenWon === 'counter' ? 1.9 : 1.2;
+      if (ins.inPossession.width === 'wide' && !ins.inPossession.overlap) psAtk -= 0.7;
+    }
+    if (ps.includes('classic winger') || ps.includes('bám biên') || ps.includes('wing-back') || ps.includes('biên tấn công')) {
+      wideRunnersCount++;
+      psAtk += ins.inPossession.width === 'wide' || ins.inPossession.overlap ? 1.8 : 0.7;
+    }
+    if (ps.includes('poacher') || ps.includes('sát thủ') || ps.includes('advanced forward') || ps.includes('phá bẫy')) {
+      psAtk += ins.inPossession.passIntoSpace || ins.inPossession.workBallIntoBox ? 2.1 : 1.2;
+    }
+    if (ps.includes('target forward') || ps.includes('mục tiêu')) {
+      psAtk += ins.inPossession.passingDirectness === 'direct' || wideRunnersCount > 0 ? 2.2 : 0.6;
+    }
+    if (ps.includes('false 9') || ps.includes('lùi làm tường') || ps.includes('shadow striker')) {
+      psMid += 1.5;
+      psAtk += 1.3;
+    }
+    if (ps.includes('pressing forward')) {
+      psPress += 3.2;
+      psAtk += 1.0;
+    }
+  }
+
+  // Tactical friction when team instructions clash with the XI's playstyles
+  if (ins.inPossession.playOutOfDefence && ballPlayersCount === 0) {
+    psBuildUp -= 3.2;
+  }
+  if (ins.inPossession.passingDirectness === 'shorter' && playmakersCount === 0) {
+    psMid -= 2.2;
+  }
+  if (ins.inPossession.width === 'wide' && wideRunnersCount === 0) {
+    psAtk -= 2.0;
+  }
+
+  atk += clamp(psAtk, -4.5, 6.0);
+  mid += clamp(psMid, -4.0, 5.5);
+  def += clamp(psDef, -3.0, 5.0);
+
   return {
     atk,
     mid,
     def,
     gk: gkRating,
-    press: (pressSum / Math.max(1, activeSlots.length - 4)) + (ins.outOfPossession.triggerPress === 'more' ? 4 : 0),
-    buildUp: buildUpSum / Math.max(1, defCnt + 1),
+    press:
+      pressSum / Math.max(1, activeSlots.length - 4) +
+      (ins.outOfPossession.triggerPress === 'more' ? 4 : 0) +
+      clamp(psPress, 0, 6.5),
+    buildUp: buildUpSum / Math.max(1, defCnt + 1) + clamp(psBuildUp, -4.0, 6.5),
     activeSlots,
     audit,
   };

@@ -689,7 +689,7 @@ export function MatchDayView() {
         side.tactics.startingXI.forEach((slot, idx) => {
           if (redSet.has(slot.playerId)) return;
           const playerObj = pMap[slot.playerId];
-          const coord = inPossession ? computeIpZone(slot) : slot.oopZone;
+          const coord = inPossession ? computeIpZone(slot, playerObj) : slot.oopZone;
           const normX = 0.06 + coord.tier * 0.165;
           const normY = 0.12 + coord.lane * 0.19;
           const baseX = padX + (isHome ? normX : 1 - normX) * fw;

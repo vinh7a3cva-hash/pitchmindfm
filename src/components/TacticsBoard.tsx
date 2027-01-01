@@ -83,25 +83,20 @@ export function TacticsBoard() {
     <div className="space-y-5">
       {/* Pre-Match Lineup Confirmation Bar */}
       {currentWeek <= maxWeeks && !liveSession && (
-        <div className="bg-gradient-to-r from-slate-900 via-emerald-950/35 to-slate-900 border border-emerald-500/35 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setActiveTab('prematch')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer transition"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Sảnh Họp báo &amp; Soi Đối thủ</span>
-            </button>
-            <span className="text-slate-300">
-              Kiểm tra thể lực, chấn thương &amp; sơ đồ trước giờ bóng lăn (tự động lưu sau mỗi điều chỉnh).
-            </span>
-          </div>
+        <div className="bg-gradient-to-r from-slate-900 via-emerald-950/35 to-slate-900 border border-emerald-500/35 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <button
+            onClick={() => setActiveTab('prematch')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Sảnh Họp báo</span>
+          </button>
           <button
             onClick={playCurrentWeek}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shadow-lg shadow-emerald-950/50 transition"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Chốt Đội hình → Bắt đầu Trận đấu 2D!</span>
+            <span>Bắt đầu Trận đấu 2D</span>
           </button>
         </div>
       )}
@@ -177,43 +172,45 @@ export function TacticsBoard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2">
-            <span className="flex items-center gap-1">
-              <Move className="w-3 h-3 text-emerald-400 shrink-0" />
-              {selectedMoveSlotId
-                ? `Đang chọn ${playersById[tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId)?.playerId ?? '']?.name ?? ''} — chạm ô sáng trên sân để di vị trí (${pitchMode.toUpperCase()}) hoặc chạm cầu thủ khác để đổi`
-                : `Chạm (hoặc kéo thả) cầu thủ để di vị trí tự do ở cả 2 chế độ (${pitchMode === 'ip' ? 'Có bóng IP' : 'Không bóng OOP'})`}
-            </span>
-            <div className="flex items-center gap-2 shrink-0">
-              {pitchMode === 'ip' && hasCustomIp && (
-                <button
-                  onClick={resetCustomIpZones}
-                  className="px-2 py-1 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold cursor-pointer"
-                >
-                  Reset IP
-                </button>
-              )}
-              {selectedMoveSlotId && (
-                <>
+          {(selectedMoveSlotId || (pitchMode === 'ip' && hasCustomIp)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2">
+              <span className="flex items-center gap-1">
+                <Move className="w-3 h-3 text-emerald-400 shrink-0" />
+                {selectedMoveSlotId
+                  ? `${playersById[tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId)?.playerId ?? '']?.name ?? ''}`
+                  : ''}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {pitchMode === 'ip' && hasCustomIp && (
                   <button
-                    onClick={() => {
-                      const sl = tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId);
-                      if (sl && playersById[sl.playerId]) setInspectPlayer(playersById[sl.playerId]);
-                    }}
-                    className="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200 font-semibold cursor-pointer"
+                    onClick={resetCustomIpZones}
+                    className="px-2 py-1 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold cursor-pointer"
                   >
-                    Hồ sơ
+                    Reset IP
                   </button>
-                  <button
-                    onClick={() => setSelectedMoveSlotId(null)}
-                    className="px-2 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold cursor-pointer"
-                  >
-                    Bỏ chọn
-                  </button>
-                </>
-              )}
+                )}
+                {selectedMoveSlotId && (
+                  <>
+                    <button
+                      onClick={() => {
+                        const sl = tactics.startingXI.find((x) => x.slotId === selectedMoveSlotId);
+                        if (sl && playersById[sl.playerId]) setInspectPlayer(playersById[sl.playerId]);
+                      }}
+                      className="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200 font-semibold cursor-pointer"
+                    >
+                      Hồ sơ
+                    </button>
+                    <button
+                      onClick={() => setSelectedMoveSlotId(null)}
+                      className="px-2 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold cursor-pointer"
+                    >
+                      Bỏ chọn
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden border-2 border-emerald-900/70 bg-gradient-to-b from-emerald-950 via-emerald-900/80 to-emerald-950">
             <div className="absolute inset-x-0 top-1/2 border-t border-emerald-500/25 pointer-events-none" />
@@ -262,7 +259,7 @@ export function TacticsBoard() {
               // Group slots by rendered (lane, tier) so overlapping players fan out instead of hiding behind each other!
               const cellGroups = new Map<string, string[]>();
               for (const s of tactics.startingXI) {
-                const c = pitchMode === 'ip' ? computeIpZone(s) : s.oopZone;
+                const c = pitchMode === 'ip' ? computeIpZone(s, playersById[s.playerId]) : s.oopZone;
                 const k = `${c.lane}-${c.tier}`;
                 const arr = cellGroups.get(k) ?? [];
                 arr.push(s.slotId);
@@ -271,7 +268,7 @@ export function TacticsBoard() {
 
               return tactics.startingXI.map((slot) => {
                 const p = playersById[slot.playerId];
-                const coord = pitchMode === 'ip' ? computeIpZone(slot) : slot.oopZone;
+                const coord = pitchMode === 'ip' ? computeIpZone(slot, p) : slot.oopZone;
                 const grp = cellGroups.get(`${coord.lane}-${coord.tier}`) ?? [slot.slotId];
                 const idxInCell = grp.indexOf(slot.slotId);
                 const spreadX = grp.length > 1 ? (idxInCell - (grp.length - 1) / 2) * 9.5 : 0;
@@ -649,7 +646,8 @@ export function TacticsBoard() {
                 <thead>
                   <tr className="text-slate-400 border-b border-slate-800 text-left">
                     <th className="py-2 pr-2">Vị trí</th>
-                    <th className="py-2 pr-2">Cầu thủ (Đổi trực tiếp)</th>
+                    <th className="py-2 pr-2">Cầu thủ</th>
+                    <th className="py-2 pr-2">Playstyle</th>
                     <th className="py-2 pr-2">Phong độ</th>
                     <th className="py-2 pr-2">Thể lực</th>
                     <th className="py-2 pr-2">Fit</th>
@@ -699,6 +697,11 @@ export function TacticsBoard() {
                               );
                             })}
                           </select>
+                        </td>
+                        <td className="py-1.5 pr-2 whitespace-nowrap">
+                          <span className="text-[10px] text-sky-300/90 font-medium truncate max-w-[140px] block" title={p?.playstyle?.name ?? 'Cân bằng'}>
+                            {p?.playstyle?.name?.replace(/\s*\([^)]*\)/g, '') ?? 'Cân bằng'}
+                          </span>
                         </td>
                         <td className="py-1.5 pr-2 whitespace-nowrap">
                           {form && (

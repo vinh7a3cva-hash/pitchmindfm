@@ -110,9 +110,6 @@ export function DressingRoomView() {
               {cooldown > 0 ? `Chờ thêm ${cooldown} tuần` : 'Sẵn sàng tổ chức'}
             </span>
           </div>
-          <p className="text-xs text-slate-400">
-            Tác động trực tiếp lên tinh thần cả đội thông qua hiệu ứng lan truyền (Morale Ripple) từ nhóm Team Leaders.
-          </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <button
